@@ -102,10 +102,156 @@ function checkArea(area: string): string | null {
   return null;
 }
 
+/** R5: a whole number of members from 1 to 20, inclusive. */
+function checkMembers(members: number): string | null {
+  if (!Number.isInteger(members) || members < 1 || members > 20) {
+    return "Enter the number of family members as a whole number from 1 to 20.";
+  }
+  return null;
+}
+
+/** R6: whole rupees, 0 or more. There is no maximum. */
+function checkIncome(income: number): string | null {
+  if (!Number.isInteger(income) || income < 0) {
+    return "Enter the monthly income in whole rupees, 0 or more.";
+  }
+  return null;
+}
+
+/** R8: compare income per person with no rounding. */
+function getStatus(income: number, members: number): Status {
+  const perPerson = income / members;
+  if (perPerson <= 8000) return "eligible"; // R8: up to Rs 8,000
+  if (perPerson <= 12000) return "review"; // R8: above Rs 8,000 up to Rs 12,000
+  return "not_eligible"; // R8: above Rs 12,000
+}
+
+type DeskState = {
+  families: Family[];
+  stock: Record<Item, number>;
+  rations: unknown[]; // untouched until Feature 3
+  nextSlip: number; // untouched until Feature 2/3
+};
+
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+function emptyState(): DeskState {
+  return { families: [], stock: emptyStock(), rations: [], nextSlip: 1 };
+}
+
+/** Reads saved data without throwing when it is missing or the wrong shape. */
+function readState(saved: DeskData): DeskState {
+  const empty = emptyState();
+  if (!saved || typeof saved !== "object") return empty;
+
+  const data = saved as Partial<DeskState>;
+  return {
+    families: Array.isArray(data.families) ? data.families : [],
+    stock: { ...empty.stock, ...(data.stock ?? {}) },
+    rations: Array.isArray(data.rations) ? data.rations : [],
+    nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : 1,
+  };
+}
+
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  throw new Error("Not built yet");
+  const state = readState(saved);
+
+  return {
+    registerFamily(input: FamilyInput): Result<{ status: Status }> {
+      // R1: trim the name before checking and saving.
+      const name = trimName(input.name);
+
+      // R10: check every field in a fixed order and keep one message per bad field.
+      const errors: string[] = [];
+      const nameError = checkName(name);
+      if (nameError) errors.push(nameError);
+
+      const cnicError = checkCnic(input.cnic);
+      if (cnicError) errors.push(cnicError);
+
+      const phoneError = checkPhone(input.phone);
+      if (phoneError) errors.push(phoneError);
+
+      const areaError = checkArea(input.area);
+      if (areaError) errors.push(areaError);
+
+      const membersError = checkMembers(input.members);
+      if (membersError) errors.push(membersError);
+
+      const incomeError = checkIncome(input.income);
+      if (incomeError) errors.push(incomeError);
+
+      // R7: the duplicate check runs only after the CNIC format is valid,
+      // and only the masked CNIC appears in the message (R9).
+      if (!cnicError && state.families.some((family) => family.cnic === input.cnic)) {
+        errors.push(`A family with CNIC ${maskCnic(input.cnic)} is already registered.`);
+      }
+
+      // R10: save nothing when any check failed.
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
+      const status = getStatus(input.income, input.members); // R8
+      state.families.push({
+        name,
+        cnic: input.cnic,
+        phone: input.phone,
+        area: input.area as Area,
+        members: input.members,
+        income: input.income,
+        status,
+      });
+
+      return { ok: true, status };
+    },
+
+    getFamily(cnic: string): Family | undefined {
+      // R7: look up the exact stored CNIC.
+      return state.families.find((family) => family.cnic === cnic);
+    },
+
+    // Features 2-4 are built later. These stubs keep the desk complete for now.
+    addStock(): Result {
+      return { ok: false, error: "Stock is not built yet." };
+    },
+
+    getStock(): Record<Item, number> {
+      return { ...state.stock };
+    },
+
+    getLowStockItems(): Item[] {
+      return [];
+    },
+
+    distribute(): Result<{ slip: string; package: Record<Item, number> }> {
+      return { ok: false, error: "Distribution is not built yet." };
+    },
+
+    getMonthlyReport(): MonthlyReport {
+      const byArea = {} as Record<Area, number>;
+      for (const area of AREAS) byArea[area] = 0;
+      return {
+        familiesServed: 0,
+        byArea,
+        stockUsed: emptyStock(),
+        notServed: [],
+      };
+    },
+
+    getData(): DeskData {
+      return {
+        families: state.families.map((family) => ({ ...family })),
+        stock: { ...state.stock },
+        rations: [...state.rations],
+        nextSlip: state.nextSlip,
+      };
+    },
+  };
 }
