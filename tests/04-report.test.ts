@@ -179,7 +179,7 @@ const distributeOk = (
   family: FamilyInput,
   date: string,
 ): void => {
-  const result = desk.distribute(family.cnic, date);
+  const result = desk.distribute(family.cnic, date, "Fatima Khan");
   if (!result.ok) {
     throw new Error(`Expected distribution to succeed, but it was refused: ${result.error}`);
   }
@@ -190,7 +190,7 @@ const distributeRefused = (
   family: FamilyInput,
   date: string,
 ): string => {
-  const result = desk.distribute(family.cnic, date);
+  const result = desk.distribute(family.cnic, date, "Fatima Khan");
   expect(result.ok).toBe(false);
   if (result.ok) {
     throw new Error("Expected distribution to be refused, but it succeeded.");

@@ -8,12 +8,13 @@
 
 ## 1. Goal
 
-Volunteers hand out monthly ration at the desk. They need to find the family by CNIC, refuse anyone who should not get ration or has already received it this month, check that the whole package is in stock before handing anything out, reduce stock, and give every ration a slip number. Every refused request must leave the desk exactly as it was.
+Volunteers hand out monthly ration at the desk. They need to find the family by CNIC, enter their volunteer name, refuse anyone who should not get ration or has already received it this month, check that the whole package is in stock before handing anything out, reduce stock, and give every ration a slip number. Each successful ration records the volunteer who distributed it and shows that volunteer name on the slip. Every refused request must leave the desk exactly as it was.
 
 ## 2. User stories
 
-- As a volunteer, I want to enter a family's CNIC and the distribution date and give ration with one action, so that distribution day is quick and recorded.
+- As a volunteer, I want to enter a family's CNIC, the distribution date and my volunteer name and give ration with one action, so that distribution day is quick and recorded.
 - As a volunteer, I want an unregistered CNIC, a review or not-eligible family, a family that already received this month's ration, and short stock refused with a clear, simple message, so that I know why ration cannot be given.
+- As a supervisor, I want each successful ration record and slip to show the volunteer who distributed it, so that I know who gave the ration.
 - As a volunteer, I want an eligible family to receive exactly the package for its size, so that every family gets the right quantity.
 - As a volunteer, I want stock to go down when ration is given and the low-stock warnings to update, so that the stock figures match what is on the shelf.
 - As a volunteer, I want a slip after a successful distribution showing the ration details with a masked CNIC, so that the handout can be identified without showing the full CNIC.
@@ -29,6 +30,15 @@ Volunteers hand out monthly ration at the desk. They need to find the family by 
 - **R19:** The family gets the package for its size. If any item is not enough, refuse and change nothing.
 - **R20:** Giving ration reduces the stock.
 - **R21:** Every ration gets a slip number.
+
+### Change 1: Volunteer Name (2026-12-15)
+
+- **V1:** The Distribution form has a Volunteer Name input.
+- **V2:** Volunteer Name is required. An empty or whitespace-only Volunteer Name is refused with a clear message saying the volunteer name is required, and nothing changes.
+- **V3:** Leading and trailing whitespace is trimmed from Volunteer Name before validation and before saving.
+- **V4:** The trimmed Volunteer Name is saved with each successful distribution record.
+- **V5:** The successful distribution slip shows the saved Volunteer Name.
+- **V6:** A refused distribution must not save a Volunteer Name or create or modify a distribution record.
 
 ### Related existing rules (used by this feature, not changed)
 
@@ -66,18 +76,21 @@ These assumptions record recommended decisions still awaiting client approval. T
 
 - **S1:** The distribution page has a CNIC input field.
 - **S2 (Proposed):** The distribution page has a date field that defaults to today's local date in `YYYY-MM-DD` format and is editable (proposed assumptions for Q3 and Q19).
-- **S3:** The distribution page has a "Give Ration" button that submits the CNIC and date for distribution.
-- **S4:** After a successful distribution, a slip is shown containing: the slip number, family name, masked CNIC, area, date, package size, and all five ration quantities (flour, rice, sugar, oil and daal) for that package.
+- **S3:** The distribution page has a "Give Ration" button that submits the CNIC, date and Volunteer Name for distribution.
+- **S4:** After a successful distribution, a slip is shown containing: the slip number, family name, masked CNIC, area, date, volunteer name, package size, and all five ration quantities (flour, rice, sugar, oil and daal) for that package.
 - **S5 (Client-confirmed Q6):** A refused distribution shows all applicable refusal messages in simple words, one per line, and no slip is shown.
 - **S6:** After a successful distribution, the stock display and low-stock warnings update to reflect the reduced stock.
+- **S7 (Change 1):** The distribution page has a Volunteer Name input field.
 
 > Proposed assumptions are not confirmed client answers. The spec remains Draft until client approval of all remaining decisions.
 
 ## 4. Acceptance criteria
 
-> In every refusal criterion below, "nothing changes" means the family list, all five stock values, the ration records and the slip number/counter are exactly the same as before the attempt.
+> In every refusal criterion below, "nothing changes" means the family list, all five stock values, the ration records, any saved volunteer names and the slip number/counter are exactly the same as before the attempt.
 >
 > Criteria marked **Client-confirmed** use the three confirmed decisions above. Criteria marked **Proposed** use proposed assumptions still awaiting client approval. The spec remains Draft.
+>
+> Change 1 adds a required Volunteer Name to every distribution. Existing success criteria below apply with a valid Volunteer Name entered; the Volunteer Name-specific criteria are under Change 1.
 
 ### R16 — Eligibility
 
@@ -136,12 +149,21 @@ These assumptions record recommended decisions still awaiting client approval. T
 
 - **S1-a:** Given the distribution page is open, then a CNIC input field is shown.
 - **S2-a (Proposed, Q3/Q19):** Given the distribution page is opened on a fresh load, then a date field is shown prefilled with today's local date in `YYYY-MM-DD` format, and the volunteer may edit it.
-- **S3-a:** Given the distribution page is open, then a button labelled "Give Ration" is shown, and pressing it submits the entered CNIC and date.
-- **S4-a:** Given the eligible family "Ayesha Bibi" with CNIC `42101-1234567-1`, area "Orangi", 4 members (Small package), enough stock, and distribution date `2026-12-14`, when ration is given, then the slip shows: the slip number, "Ayesha Bibi", `42101-*******-1`, "Orangi", `2026-12-14`, "Small", flour 10, rice 5, sugar 2, oil 2 and daal 2.
+- **S3-a:** Given the distribution page is open, then a button labelled "Give Ration" is shown, and pressing it submits the entered CNIC, date and Volunteer Name.
+- **S4-a:** Given the eligible family "Ayesha Bibi" with CNIC `42101-1234567-1`, area "Orangi", 4 members (Small package), enough stock, distribution date `2026-12-14`, and Volunteer Name `"Fatima Khan"`, when ration is given, then the slip shows: the slip number, "Ayesha Bibi", `42101-*******-1`, "Orangi", `2026-12-14`, "Fatima Khan", "Small", flour 10, rice 5, sugar 2, oil 2 and daal 2.
 - **S4-b:** Given a successful distribution slip is shown, then the full CNIC `42101-1234567-1` does not appear anywhere on the slip or page (R9).
 - **S5-a (Client-confirmed Q6):** Given a refused distribution, then the page shows all applicable refusal messages in simple words, one per line, no slip is shown, and stock and slip numbering are unchanged.
 - **S6-a:** Given stock flour 20, rice 15, sugar 12, oil 12, daal 12 (no low-stock warnings), when a Small family receives ration, then the stock display shows flour 10, rice 10, sugar 10, oil 10, daal 10, and the low-stock warnings now include all five items (R14).
 - **S6-b:** Given a refused distribution, then the stock display and low-stock warnings remain exactly as they were.
+
+### Change 1 — Volunteer Name
+
+- **C1-a:** Given the distribution page is open, then a Volunteer Name input field is shown.
+- **C1-b:** Given an otherwise valid distribution request and Volunteer Name is empty, when ration is distributed, then it is refused with a clear message saying the volunteer name is required, and nothing changes.
+- **C1-c:** Given an otherwise valid distribution request and Volunteer Name is only spaces (for example `"   "`), when ration is distributed, then it is refused with a clear message saying the volunteer name is required, and nothing changes.
+- **C1-d:** Given an otherwise valid distribution request and Volunteer Name is `"  Fatima Khan  "`, when ration is distributed, then it succeeds and the saved distribution record contains the volunteer name `"Fatima Khan"` with leading and trailing spaces removed.
+- **C1-e:** Given a successful distribution by Volunteer Name `"Fatima Khan"`, then the slip shows the volunteer name `"Fatima Khan"`.
+- **C1-f:** Given Volunteer Name `"Fatima Khan"` is entered for an otherwise valid request that is refused for an existing reason (for example a review family, already received this month, a future date or short stock), when ration is distributed, then no Volunteer Name is saved, no distribution record is created or modified, and nothing changes.
 
 ## 5. Edge cases
 
@@ -163,6 +185,9 @@ These assumptions record recommended decisions still awaiting client approval. T
 - A review family never receives ration in this feature; there is no supervisor approval step.
 - Saved desk data keeps its stock, ration history and slip numbering after reload; separate desks do not share data.
 - The date field is prefilled with today's local date in `YYYY-MM-DD` format and is editable (proposed assumption, Q19).
+- A Volunteer Name is trimmed at the start and end before it is checked and saved; an empty or whitespace-only Volunteer Name is refused and changes nothing (Change 1).
+- Each successful distribution record keeps its own trimmed Volunteer Name and the slip shows that name (Change 1).
+- A refused distribution never saves the entered Volunteer Name or creates or modifies a distribution record (Change 1).
 
 ## 6. Not included
 
@@ -215,3 +240,4 @@ These assumptions record recommended decisions still awaiting client approval. T
 - v3 (2026-12-15): recorded three client-confirmed decisions (Q8 invalid CNIC format exact message, Q4 future-date rejection, Q6 show all applicable refusal errors); removed first-failure-only rule; kept all other decisions proposed and status Draft
 - v4 (2026-12-15): clarified R19-g and edge cases for all-applicable refusal errors; kept remaining assumptions marked proposed and status Draft
 - v5 (2026-12-15): corrected CNIC edge-case wording, clarified Q7 is covered by confirmed Q6, removed leftover priority wording, and documented that stock cannot be evaluated without a registered family package; kept remaining assumptions proposed and status Draft
+- v2 (2026-12-15): Change 1, Volunteer Name

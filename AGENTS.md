@@ -76,7 +76,7 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - `addStock(item, quantity)`
 - `getStock()`
 - `getLowStockItems()`
-- `distribute(cnic, date)`
+- `distribute(cnic, date, volunteerName)` — `volunteerName` is required, trimmed before validation and saving (V2–V4), stored on the successful `RationRecord`, and returned in the successful result as the same trimmed name (V5).
 - `getMonthlyReport(month)`
 - `getData()`
 

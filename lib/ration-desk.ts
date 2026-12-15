@@ -36,6 +36,8 @@ export type RationRecord = {
   slip: string;
   cnic: string;
   date: string;
+  /** V3, V4: the volunteer name is trimmed before it is stored. */
+  volunteerName: string;
   packageName: PackageName;
   items: Record<Item, number>;
 };
@@ -90,7 +92,7 @@ export type RationDesk = {
   addStock(item: string, quantity: number): Result;
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
-  distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>; // date like "2026-12-14"
+  distribute(cnic: string, date: string, volunteerName: string): Result<{ slip: string; volunteerName: string; package: Record<Item, number> }>; // date like "2026-12-14"; V2–V5: volunteerName is trimmed before validation, saved and returned
   getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
   getData(): DeskData;
 };
@@ -274,6 +276,19 @@ function deductStock(
 /** R21: every successful ration gets the next slip number for this desk. */
 function makeSlip(nextSlip: number): string {
   return String(nextSlip);
+}
+
+/** V2, V3: trim leading and trailing whitespace from the volunteer name before validation. */
+function trimVolunteerName(volunteerName: string): string {
+  return typeof volunteerName === "string" ? volunteerName.trim() : "";
+}
+
+/** V2: the volunteer name is required once whitespace is trimmed. */
+function checkVolunteerName(volunteerName: string): string | null {
+  if (volunteerName === "") {
+    return "Volunteer name is required.";
+  }
+  return null;
 }
 
 type DeskState = {
@@ -555,8 +570,14 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     distribute(
       cnic: string,
       date: string,
-    ): Result<{ slip: string; package: Record<Item, number> }> {
+      volunteerName: string,
+    ): Result<{ slip: string; volunteerName: string; package: Record<Item, number> }> {
       const errors: string[] = [];
+
+      // V2, V3: trim the volunteer name before validation, and refuse an empty result.
+      const trimmedVolunteerName = trimVolunteerName(volunteerName);
+      const volunteerNameError = checkVolunteerName(trimmedVolunteerName);
+      if (volunteerNameError) errors.push(volunteerNameError);
 
       // R18: check the date format first; only a real date can be checked for the future
       // or used to compare months.
@@ -615,12 +636,18 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         slip,
         cnic: family.cnic,
         date,
+        volunteerName: trimmedVolunteerName,
         packageName: rationPackage.name,
         items: { ...rationPackage.items },
       });
       state.nextSlip += 1;
 
-      return { ok: true, slip, package: { ...rationPackage.items } };
+      return {
+        ok: true,
+        slip,
+        volunteerName: trimmedVolunteerName,
+        package: { ...rationPackage.items },
+      };
     },
 
     getMonthlyReport(month: string): MonthlyReport {
