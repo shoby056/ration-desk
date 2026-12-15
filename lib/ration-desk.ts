@@ -64,6 +64,44 @@ export function maskCnic(cnic: string): string {
   return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
 }
 
+/** R1: only outer spaces are trimmed from the name. */
+function trimName(name: string): string {
+  return name.trim();
+}
+
+/** R1: the name is refused when it is empty or spaces only. */
+function checkName(name: string): string | null {
+  if (trimName(name) === "") {
+    return "Enter the name of the head of the family.";
+  }
+  return null;
+}
+
+/** R2: exact 5-7-1 digit shape with dashes. The CNIC is never trimmed. */
+function checkCnic(cnic: string): string | null {
+  // R2, R9: generic message, so an invalid CNIC is never echoed back.
+  if (!/^\d{5}-\d{7}-\d$/.test(cnic)) {
+    return "Invalid CNIC format.";
+  }
+  return null;
+}
+
+/** R3: exactly 11 digits starting with 03. The phone is never trimmed. */
+function checkPhone(phone: string): string | null {
+  if (!/^03\d{9}$/.test(phone)) {
+    return "Enter a phone number of 11 digits that starts with 03.";
+  }
+  return null;
+}
+
+/** R4: one of the five approved areas, matched exactly. The area is never trimmed. */
+function checkArea(area: string): string | null {
+  if (!(AREAS as readonly string[]).includes(area)) {
+    return "Choose an area from the list: Naya Nazimabad, Orangi, Korangi, Lyari or Malir.";
+  }
+  return null;
+}
+
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
