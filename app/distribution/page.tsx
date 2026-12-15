@@ -21,6 +21,7 @@ type Slip = {
   maskedCnic: string;
   area: string;
   date: string;
+  volunteerName: string;
   packageName: PackageName;
   items: Record<Item, number>;
 };
@@ -74,8 +75,10 @@ export default function DistributionPage() {
     const form = new FormData(event.currentTarget);
     const cnic = String(form.get("cnic") ?? "");
     const enteredDate = String(form.get("date") ?? "");
+    const volunteerName = String(form.get("volunteerName") ?? "");
 
-    const result = desk.distribute(cnic, enteredDate);
+    // V2–V4: distribute trims and validates the volunteer name before saving.
+    const result = desk.distribute(cnic, enteredDate, volunteerName);
     if (!result.ok) {
       // Q6 (confirmed), R19, R20, S5: show all applicable refusal messages, no slip, save nothing.
       setErrors(result.error.split("\n"));
@@ -99,6 +102,7 @@ export default function DistributionPage() {
       maskedCnic: maskCnic(family.cnic),
       area: family.area,
       date: enteredDate,
+      volunteerName: result.volunteerName,
       packageName: rationPackage.name,
       items: { ...result.package },
     });
@@ -135,6 +139,17 @@ export default function DistributionPage() {
           />
         </p>
 
+        <p>
+          <label htmlFor="volunteerName">Volunteer name</label>
+          <br />
+          <input
+            id="volunteerName"
+            name="volunteerName"
+            type="text"
+            autoComplete="off"
+          />
+        </p>
+
         <button type="submit">Give Ration</button>
       </form>
 
@@ -160,6 +175,8 @@ export default function DistributionPage() {
             <dd>{slip.area}</dd>
             <dt>Date</dt>
             <dd>{slip.date}</dd>
+            <dt>Volunteer name</dt>
+            <dd>{slip.volunteerName}</dd>
             <dt>Package</dt>
             <dd>{slip.packageName}</dd>
           </dl>

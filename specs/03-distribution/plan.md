@@ -174,3 +174,34 @@ S1–S6 are **manual hand checks** on `/distribution` in `npm run dev`, because 
 - **Storage split:** using a new `localStorage` key would hide the saved families and stock. Reuse `ration-desk-01-families` and write only after a successful distribution, as the stock page does.
 - **Warnings out of step with stock:** the stock table and warning list can disagree if the page recomputes the threshold. Both must use the same `lowItems` state from `getLowStockItems()` and refresh after success.
 - **Manual screen checks:** no DOM test tool is installed, so S1–S6 remain manual browser checks. They must be repeated after the distribution refusal and date behavior changes.
+
+## 8. Change 1: Volunteer Name
+
+### 8.1 Approach for V1–V6
+
+This change follows the spec-first Change 1 rules (V1–V6) and keeps the existing Feature 3 plan, rules and behavior unchanged except where Volunteer Name directly affects them. The existing `distribute` flow still gathers every applicable error, returns `{ ok: false, error }` without changing anything when refused, and only changes stock, ration records and the slip counter after every check passes.
+
+| Rule | Implementation approach |
+|---|---|
+| V1 | Add a Volunteer Name text input to the existing distribution form. |
+| V2 | Add a required-name check before any successful mutation. Trim the entered value first, then refuse an empty result with a clear message such as `Volunteer name is required.` The name check runs with the other applicable checks so a refusal shows all applicable messages, one per line. |
+| V3 | Use the trimmed value for validation and for every later use; a value containing only spaces trims to empty and is refused. |
+| V4 | Extend the distribution rule input with the Volunteer Name and store the trimmed value on each successful ration record. `getData()` and `createRationDesk(saved)` preserve it with the existing ration history. |
+| V5 | Return the saved trimmed name with the successful result, or read it from the created record, and add a volunteer name line to the success slip. The fixed existing result fields keep working alongside it. |
+| V6 | Validate the volunteer name before any stock deduction, ration record append or slip counter increment. On any refusal, return before mutating state so nothing is saved and no distribution record is created or modified. |
+
+### 8.2 Affected form, validation, record, slip and tests
+
+- **Form (`app/distribution/page.tsx`):** add a labelled Volunteer Name input with its value in page state, send it with the CNIC and date when "Give Ration" is pressed, clear or keep it consistently with the existing form behavior, and render the volunteer name on the successful slip.
+- **Validation (`lib/ration-desk.ts`):** extend `distribute` to accept the Volunteer Name input, trim leading and trailing whitespace before validation, collect the required-name error with the other applicable errors, and avoid any trimming of existing CNIC behavior (R2/R17 stay unchanged).
+- **Distribution record (`lib/ration-desk.ts`):** add a `volunteerName` field to `RationRecord`, store only the trimmed name on success, keep old saved records safe when loaded, and keep returning copies from `getData()`.
+- **Successful slip (`app/distribution/page.tsx`):** show the saved volunteer name alongside slip number, family name, masked CNIC, area, date, package size and all five quantities; never show the full CNIC (R9).
+- **Refused path (`lib/ration-desk.ts`):** every error path, including the new missing-name error, returns before stock, ration list or slip counter changes; a refused distribution leaves no saved volunteer name.
+- **Tests (`tests/03-distribution.test.ts`):** update existing success calls to include a valid Volunteer Name without weakening any existing assertion, and add at least three new tests covering C1-a to C1-f: required input (manual screen check), empty and whitespace-only refusal with snapshot unchanged, trimming before save, saved name on the successful record, name shown on slip (manual screen check), and refusal for an existing reason with a valid name still changing nothing. Every refusal test snapshots the whole desk data and checks it is unchanged.
+
+### 8.3 Risk notes for Change 1
+
+- **Volunteer Name is not a replacement for CNIC trimming:** only the volunteer name is trimmed; CNIC matching and format validation stay exact (R2, R17, Q8).
+- **Refusal must stay atomic:** the missing-name check must run before any stock deduction, record append or slip counter change, and must preserve all existing applicable errors.
+- **Saved data compatibility:** previously saved ration records may not have a `volunteerName`; loading them must not throw or alter existing stock, families or slip numbering.
+- **Manual checks:** C1-a and C1-e require browser verification on `/distribution`, and the existing S1–S6 manual checks must be repeated with the new input.

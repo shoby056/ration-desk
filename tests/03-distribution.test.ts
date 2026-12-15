@@ -53,6 +53,8 @@ const UNREGISTERED_ERROR = "This CNIC is not registered.";
 const REVIEW_ERROR = "This family needs supervisor review before ration can be given.";
 const NOT_ELIGIBLE_ERROR = "This family is not eligible for ration.";
 const MONTHLY_ERROR = "This family has already received ration this month.";
+const VOLUNTEER = "Fatima Khan";
+const VOLUNTEER_ERROR = "Volunteer name is required.";
 const shortStockError = (details: string): string =>
   `Not enough stock to give the full package. Short items: ${details}.`;
 
@@ -62,6 +64,7 @@ type RationRecord = {
   slip?: string;
   cnic?: string;
   date?: string;
+  volunteerName?: string;
   packageName?: string;
   items?: Record<Item, number>;
 };
@@ -160,6 +163,14 @@ const makeDesk = (stock: Stock, families: FamilyInput[] = [AYESHA]): RationDesk 
   return desk;
 };
 
+/** Existing Feature 3 tests pass a valid Volunteer Name unless testing Change 1. */
+const distribute = (
+  desk: RationDesk,
+  cnic: string,
+  date: string,
+  volunteerName = VOLUNTEER,
+) => desk.distribute(cnic, date, volunteerName);
+
 const dataOf = (desk: RationDesk): SavedData => desk.getData() as SavedData;
 
 const rationsOf = (desk: RationDesk): RationRecord[] => dataOf(desk).rations ?? [];
@@ -174,7 +185,7 @@ const sameSnapshot = (actual: SavedData, expected: SavedData): void => {
 
 const expectAccepted = (
   result: ReturnType<RationDesk["distribute"]>,
-): { ok: true; slip: string; package: Record<Item, number> } => {
+): { ok: true; slip: string; volunteerName: string; package: Record<Item, number> } => {
   if (!result.ok) {
     throw new Error(`Expected distribution to succeed, but it was refused: ${result.error}`);
   }
@@ -224,7 +235,7 @@ describe("R16: only eligible families get ration", () => {
     const desk = makeDesk(stockOf(30));
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     const accepted = expectAccepted(result);
     expectPackage(accepted.package, SMALL);
@@ -247,7 +258,7 @@ describe("R16: only eligible families get ration", () => {
     const desk = makeDesk(stockOf(30), [REVIEW_FAMILY]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(REVIEW_FAMILY.cnic, "2026-12-14");
+    const result = distribute(desk, REVIEW_FAMILY.cnic, "2026-12-14");
 
     expectRefusedUnchanged(desk, result, before, REVIEW_ERROR);
   });
@@ -256,7 +267,7 @@ describe("R16: only eligible families get ration", () => {
     const desk = makeDesk(stockOf(30), [NOT_ELIGIBLE_FAMILY]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(NOT_ELIGIBLE_FAMILY.cnic, "2026-12-14");
+    const result = distribute(desk, NOT_ELIGIBLE_FAMILY.cnic, "2026-12-14");
 
     expectRefusedUnchanged(desk, result, before, NOT_ELIGIBLE_ERROR);
   });
@@ -265,7 +276,7 @@ describe("R16: only eligible families get ration", () => {
     const desk = makeDesk({ ...SMALL, flour: 9 }, [AYESHA]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -284,7 +295,7 @@ describe("R17: CNIC lookup", () => {
     const desk = makeDesk(stockOf(30));
     const before = snapshot(desk);
 
-    const result = desk.distribute(UNREGISTERED_CNIC, "2026-12-14");
+    const result = distribute(desk, UNREGISTERED_CNIC, "2026-12-14");
 
     expectRefusedUnchanged(desk, result, before, UNREGISTERED_ERROR);
   });
@@ -294,7 +305,7 @@ describe("R17: CNIC lookup", () => {
     const before = snapshot(desk);
     const malformed = "4210112345671";
 
-    const result = desk.distribute(malformed, "2026-12-14");
+    const result = distribute(desk, malformed, "2026-12-14");
 
     const error = expectRefusedUnchanged(desk, result, before, CNIC_FORMAT_ERROR);
     expect(error).not.toContain(malformed);
@@ -304,7 +315,7 @@ describe("R17: CNIC lookup", () => {
     const desk = makeDesk(stockOf(30));
     const before = snapshot(desk);
 
-    const result = desk.distribute(` ${AYESHA.cnic}`, "2026-12-14");
+    const result = distribute(desk, ` ${AYESHA.cnic}`, "2026-12-14");
 
     const error = expectRefusedUnchanged(desk, result, before, CNIC_FORMAT_ERROR);
     expect(error).not.toContain(AYESHA.cnic);
@@ -314,7 +325,7 @@ describe("R17: CNIC lookup", () => {
     const desk = makeDesk(stockOf(30));
     const before = snapshot(desk);
 
-    const result = desk.distribute(UNREGISTERED_CNIC, "2026-12-14");
+    const result = distribute(desk, UNREGISTERED_CNIC, "2026-12-14");
 
     const error = expectRefusedUnchanged(desk, result, before, UNREGISTERED_ERROR);
     expect(error).not.toContain(UNREGISTERED_CNIC);
@@ -334,7 +345,7 @@ describe("R17: CNIC lookup", () => {
       const desk = makeDesk(stockOf(30));
       const before = snapshot(desk);
 
-      const result = desk.distribute(malformed, "2026-12-14");
+      const result = distribute(desk, malformed, "2026-12-14");
 
       const error = expectRefusedUnchanged(desk, result, before, CNIC_FORMAT_ERROR);
       expect(error).not.toContain(malformed);
@@ -346,7 +357,7 @@ describe("R17: CNIC lookup", () => {
     const desk = makeDesk(stock);
     const before = snapshot(desk);
 
-    const result = desk.distribute(UNREGISTERED_CNIC, localDatePlusDays(1));
+    const result = distribute(desk, UNREGISTERED_CNIC, localDatePlusDays(1));
 
     const error = expectRefusedUnchanged(desk, result, before);
     expect(errorLines(error)).toHaveLength(2);
@@ -361,10 +372,10 @@ describe("R18: a family gets ration only once a month", () => {
   it("R18-a: a second request later in the same month is refused and nothing changes", () => {
     const desk = makeDesk(stockOf(30));
 
-    expectAccepted(desk.distribute(AYESHA.cnic, "2026-12-05"));
+    expectAccepted(distribute(desk, AYESHA.cnic, "2026-12-05"));
     const before = snapshot(desk);
 
-    const second = desk.distribute(AYESHA.cnic, "2026-12-12");
+    const second = distribute(desk, AYESHA.cnic, "2026-12-12");
 
     expectRefusedUnchanged(desk, second, before, MONTHLY_ERROR);
     expect(rationsOf(desk)).toHaveLength(1);
@@ -374,8 +385,8 @@ describe("R18: a family gets ration only once a month", () => {
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0, 0));
     const desk = makeDesk(stockOf(30));
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-31");
-    const second = desk.distribute(AYESHA.cnic, "2027-01-01");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-31");
+    const second = distribute(desk, AYESHA.cnic, "2027-01-01");
 
     expect(expectAccepted(first).slip).toBe("1");
     expect(expectAccepted(second).slip).toBe("2");
@@ -393,10 +404,10 @@ describe("R18: a family gets ration only once a month", () => {
     vi.setSystemTime(new Date(2026, 11, 31, 12, 0, 0));
     const desk = makeDesk(stockOf(30));
 
-    expectAccepted(desk.distribute(AYESHA.cnic, "2026-12-01"));
+    expectAccepted(distribute(desk, AYESHA.cnic, "2026-12-01"));
     const before = snapshot(desk);
 
-    const second = desk.distribute(AYESHA.cnic, "2026-12-31");
+    const second = distribute(desk, AYESHA.cnic, "2026-12-31");
 
     expectRefusedUnchanged(desk, second, before, MONTHLY_ERROR);
     expect(rationsOf(desk)).toHaveLength(1);
@@ -405,13 +416,13 @@ describe("R18: a family gets ration only once a month", () => {
   it("R18-d: the entered distribution date, not today, decides the month", () => {
     const desk = makeDesk(stockOf(30));
 
-    expectAccepted(desk.distribute(AYESHA.cnic, "2026-11-15"));
+    expectAccepted(distribute(desk, AYESHA.cnic, "2026-11-15"));
     const before = snapshot(desk);
 
-    const repeatedNovember = desk.distribute(AYESHA.cnic, "2026-11-20");
+    const repeatedNovember = distribute(desk, AYESHA.cnic, "2026-11-20");
     expectRefusedUnchanged(desk, repeatedNovember, before, MONTHLY_ERROR);
 
-    const december = desk.distribute(AYESHA.cnic, "2026-12-01");
+    const december = distribute(desk, AYESHA.cnic, "2026-12-01");
     expect(expectAccepted(december).slip).toBe("2");
     expect(rationsOf(desk)).toHaveLength(2);
     expect(rationsOf(desk)[0].date).toBe("2026-11-15");
@@ -422,7 +433,7 @@ describe("R18: a family gets ration only once a month", () => {
     const desk = makeDesk({ ...SMALL, flour: 9 }, [AYESHA]);
     const before = snapshot(desk);
 
-    const refused = desk.distribute(AYESHA.cnic, "2026-12-10");
+    const refused = distribute(desk, AYESHA.cnic, "2026-12-10");
     expectRefusedUnchanged(
       desk,
       refused,
@@ -431,7 +442,7 @@ describe("R18: a family gets ration only once a month", () => {
     );
 
     expect(desk.addStock("flour", 1).ok).toBe(true);
-    const retry = desk.distribute(AYESHA.cnic, "2026-12-12");
+    const retry = distribute(desk, AYESHA.cnic, "2026-12-12");
 
     expect(expectAccepted(retry).slip).toBe("1");
     expect(desk.getStock()).toEqual({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
@@ -441,8 +452,8 @@ describe("R18: a family gets ration only once a month", () => {
   it("R18-f: two different eligible families can both receive ration in the same month", () => {
     const desk = makeDesk(stockOf(30), [AYESHA, SARA]);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-05");
-    const second = desk.distribute(SARA.cnic, "2026-12-06");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-05");
+    const second = distribute(desk, SARA.cnic, "2026-12-06");
 
     expectPackage(expectAccepted(first).package, SMALL);
     expectPackage(expectAccepted(second).package, SMALL);
@@ -466,7 +477,7 @@ describe("R18: a family gets ration only once a month", () => {
       const desk = makeDesk(stockOf(30));
       const before = snapshot(desk);
 
-      const result = desk.distribute(AYESHA.cnic, invalidDate);
+      const result = distribute(desk, AYESHA.cnic, invalidDate);
 
       expectRefusedUnchanged(desk, result, before, expectedError);
     }
@@ -476,7 +487,7 @@ describe("R18: a family gets ration only once a month", () => {
     const desk = makeDesk(stockOf(30));
     const backdated = "2026-11-20";
 
-    const result = desk.distribute(AYESHA.cnic, backdated);
+    const result = distribute(desk, AYESHA.cnic, backdated);
 
     expect(expectAccepted(result).slip).toBe("1");
     expect(rationsOf(desk)).toHaveLength(1);
@@ -488,7 +499,7 @@ describe("R18: a family gets ration only once a month", () => {
     const before = snapshot(desk);
     const futureDate = localDatePlusDays(1);
 
-    const result = desk.distribute(AYESHA.cnic, futureDate);
+    const result = distribute(desk, AYESHA.cnic, futureDate);
 
     expectRefusedUnchanged(desk, result, before, FUTURE_DATE_ERROR);
     expect(desk.getStock()).toEqual(stockOf(30));
@@ -501,7 +512,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk({ ...SMALL, flour: 9 }, [AYESHA]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -525,7 +536,7 @@ describe("R19: package size and stock sufficiency", () => {
       const desk = makeDesk(stock, [AYESHA]);
       const before = snapshot(desk);
 
-      const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+      const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
       expectRefusedUnchanged(desk, result, before, shortStockError(expectedDetail));
       expect(desk.getStock()).toEqual(stock);
@@ -537,7 +548,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk(stock, [LARGE_FAMILY]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(LARGE_FAMILY.cnic, "2026-12-14");
+    const result = distribute(desk, LARGE_FAMILY.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -553,7 +564,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk(stock, [AYESHA]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -569,7 +580,7 @@ describe("R19: package size and stock sufficiency", () => {
   it("R19-f: stock one above the package for every item is accepted and leaves 1 of each", () => {
     const desk = makeDesk({ flour: 11, rice: 6, sugar: 3, oil: 3, daal: 3 }, [AYESHA]);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectPackage(expectAccepted(result).package, SMALL);
     expect(desk.getStock()).toEqual({ flour: 1, rice: 1, sugar: 1, oil: 1, daal: 1 });
@@ -580,7 +591,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk({ ...SMALL }, [AYESHA]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectPackage(expectAccepted(result).package, SMALL);
     expect(desk.getStock()).toEqual({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
@@ -595,7 +606,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk({ ...LARGE }, [LARGE_FAMILY]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(LARGE_FAMILY.cnic, "2026-12-14");
+    const result = distribute(desk, LARGE_FAMILY.cnic, "2026-12-14");
 
     expectPackage(expectAccepted(result).package, LARGE);
     expect(desk.getStock()).toEqual({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
@@ -618,7 +629,7 @@ describe("R19: package size and stock sufficiency", () => {
       const desk = makeDesk(shortStock, [family]);
       const before = snapshot(desk);
 
-      const result = desk.distribute(family.cnic, "2026-12-14");
+      const result = distribute(desk, family.cnic, "2026-12-14");
 
       const error = expectRefusedUnchanged(desk, result, before);
       const lines = errorLines(error);
@@ -635,7 +646,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk(shortStock, [NOT_ELIGIBLE_FAMILY]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(NOT_ELIGIBLE_FAMILY.cnic, localDatePlusDays(2));
+    const result = distribute(desk, NOT_ELIGIBLE_FAMILY.cnic, localDatePlusDays(2));
 
     const error = expectRefusedUnchanged(desk, result, before);
     const lines = errorLines(error);
@@ -652,7 +663,7 @@ describe("R19: package size and stock sufficiency", () => {
     const desk = makeDesk(stock, [AYESHA]);
     const before = snapshot(desk);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -674,7 +685,7 @@ describe("R20: giving ration reduces stock", () => {
       [AYESHA],
     );
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectPackage(expectAccepted(result).package, SMALL);
     expect(desk.getStock()).toEqual({ flour: 20, rice: 15, sugar: 8, oil: 8, daal: 8 });
@@ -683,7 +694,7 @@ describe("R20: giving ration reduces stock", () => {
   it("R20-b: a Large distribution reduces stock from 30 each to 10/20/26/26/26", () => {
     const desk = makeDesk(stockOf(30), [LARGE_FAMILY]);
 
-    const result = desk.distribute(LARGE_FAMILY.cnic, "2026-12-14");
+    const result = distribute(desk, LARGE_FAMILY.cnic, "2026-12-14");
 
     expectPackage(expectAccepted(result).package, LARGE);
     expect(desk.getStock()).toEqual({ flour: 10, rice: 20, sugar: 26, oil: 26, daal: 26 });
@@ -695,7 +706,7 @@ describe("R20: giving ration reduces stock", () => {
     const before = snapshot(desk);
     const stockBefore = desk.getStock();
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     expectRefusedUnchanged(
       desk,
@@ -709,12 +720,12 @@ describe("R20: giving ration reduces stock", () => {
   it("R20-d: two Small distributions deduct cumulatively and accept exact flour equality on the second", () => {
     const desk = makeDesk(stockOf(20), [AYESHA, SARA]);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-14");
     expectPackage(expectAccepted(first).package, SMALL);
     expect(desk.getStock()).toEqual({ flour: 10, rice: 15, sugar: 18, oil: 18, daal: 18 });
 
     // Flour is exactly 10 here, the Small requirement: the exact-equality boundary.
-    const second = desk.distribute(SARA.cnic, "2026-12-15");
+    const second = distribute(desk, SARA.cnic, "2026-12-15");
     expectPackage(expectAccepted(second).package, SMALL);
     expect(desk.getStock()).toEqual({ flour: 0, rice: 10, sugar: 16, oil: 16, daal: 16 });
     expect(rationsOf(desk)).toHaveLength(2);
@@ -727,7 +738,7 @@ describe("R20: giving ration reduces stock", () => {
     );
     expect(desk.getLowStockItems()).toEqual([]);
 
-    expectAccepted(desk.distribute(AYESHA.cnic, "2026-12-14"));
+    expectAccepted(distribute(desk, AYESHA.cnic, "2026-12-14"));
     expect(desk.getStock()).toEqual({
       flour: 10,
       rice: 10,
@@ -738,7 +749,7 @@ describe("R20: giving ration reduces stock", () => {
     expect(desk.getLowStockItems()).toEqual(ALL_ITEMS);
 
     const before = snapshot(desk);
-    const refused = desk.distribute(AYESHA.cnic, "2026-12-15");
+    const refused = distribute(desk, AYESHA.cnic, "2026-12-15");
     expectRefusedUnchanged(desk, refused, before, MONTHLY_ERROR);
     expect(desk.getLowStockItems()).toEqual(ALL_ITEMS);
   });
@@ -748,7 +759,7 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
   it("R21-a/S4-a: the first successful slip is 1, is stored with all five quantities, and masks the CNIC", () => {
     const desk = makeDesk(stockOf(30), [AYESHA]);
 
-    const result = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const result = distribute(desk, AYESHA.cnic, "2026-12-14");
 
     const accepted = expectAccepted(result);
     expect(accepted.slip).toBe("1");
@@ -780,8 +791,8 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
   it("R21-b: two successful rations get separate slips that increase by one", () => {
     const desk = makeDesk(stockOf(30), [AYESHA, SARA]);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-14");
-    const second = desk.distribute(SARA.cnic, "2026-12-15");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-14");
+    const second = distribute(desk, SARA.cnic, "2026-12-15");
 
     const firstSlip = expectAccepted(first).slip;
     const secondSlip = expectAccepted(second).slip;
@@ -795,17 +806,17 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
     const desk = makeDesk(stockOf(30), [AYESHA, SARA]);
 
     const beforeFirst = snapshot(desk);
-    const malformed = desk.distribute("4210112345671", "2026-12-14");
+    const malformed = distribute(desk, "4210112345671", "2026-12-14");
     expectRefusedUnchanged(desk, malformed, beforeFirst, CNIC_FORMAT_ERROR);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-14");
     expect(expectAccepted(first).slip).toBe("1");
 
     const beforeSecond = snapshot(desk);
-    const future = desk.distribute(SARA.cnic, localDatePlusDays(1));
+    const future = distribute(desk, SARA.cnic, localDatePlusDays(1));
     expectRefusedUnchanged(desk, future, beforeSecond, FUTURE_DATE_ERROR);
 
-    const second = desk.distribute(SARA.cnic, "2026-12-15");
+    const second = distribute(desk, SARA.cnic, "2026-12-15");
     expect(expectAccepted(second).slip).toBe("2");
     expect(rationsOf(desk)).toHaveLength(2);
   });
@@ -813,7 +824,7 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
   it("R21-d: the slip and slip counter survive save and reload, and numbering continues", () => {
     const desk = makeDesk(stockOf(40), [AYESHA, SARA]);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-14");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-14");
     const firstAccepted = expectAccepted(first);
     expect(firstAccepted.slip).toBe("1");
     const saved = desk.getData();
@@ -821,7 +832,7 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
     const reopened = createRationDesk(saved);
     expect(snapshot(reopened)).toEqual(snapshot(desk));
 
-    const second = reopened.distribute(SARA.cnic, "2026-12-15");
+    const second = distribute(reopened, SARA.cnic, "2026-12-15");
     const secondAccepted = expectAccepted(second);
     expect(secondAccepted.slip).toBe("2");
     const rations = rationsOf(reopened);
@@ -836,11 +847,113 @@ describe("R21: every ration gets a slip number, with masked CNIC and all five qu
     vi.setSystemTime(new Date(2027, 0, 15, 12, 0, 0));
     const desk = makeDesk(stockOf(30), [AYESHA]);
 
-    const first = desk.distribute(AYESHA.cnic, "2026-12-31");
-    const second = desk.distribute(AYESHA.cnic, "2027-01-01");
+    const first = distribute(desk, AYESHA.cnic, "2026-12-31");
+    const second = distribute(desk, AYESHA.cnic, "2027-01-01");
 
     expect(expectAccepted(first).slip).toBe("1");
     expect(expectAccepted(second).slip).toBe("2");
     expect(rationsOf(desk).map((ration) => ration.slip)).toEqual(["1", "2"]);
+  });
+});
+
+describe("Change 1: Volunteer Name", () => {
+  it("C1-b: an empty Volunteer Name is refused with a clear required message and nothing changes", () => {
+    const desk = makeDesk(stockOf(30), [AYESHA]);
+    const before = snapshot(desk);
+
+    const result = desk.distribute(AYESHA.cnic, "2026-12-14", "");
+
+    expectRefusedUnchanged(desk, result, before, VOLUNTEER_ERROR);
+    expect(rationsOf(desk)).toHaveLength(0);
+    expect(JSON.stringify(desk.getData())).not.toContain("volunteerName");
+  });
+
+  it("C1-c: whitespace-only Volunteer Name values are refused and nothing changes", () => {
+    for (const volunteerName of ["   ", "\t\t", " \n  "]) {
+      const desk = makeDesk(stockOf(30), [AYESHA]);
+      const before = snapshot(desk);
+
+      const result = desk.distribute(AYESHA.cnic, "2026-12-14", volunteerName);
+
+      expectRefusedUnchanged(desk, result, before, VOLUNTEER_ERROR);
+      expect(rationsOf(desk)).toHaveLength(0);
+      expect(JSON.stringify(desk.getData())).not.toContain("volunteerName");
+    }
+  });
+
+  it("C1-d: leading and trailing spaces are trimmed before saving and returning", () => {
+    const desk = makeDesk(stockOf(30), [AYESHA]);
+
+    const result = desk.distribute(AYESHA.cnic, "2026-12-14", "  Fatima Khan  ");
+
+    const accepted = expectAccepted(result);
+    expect(accepted.volunteerName).toBe(VOLUNTEER);
+    const rations = rationsOf(desk);
+    expect(rations).toHaveLength(1);
+    expect(rations[0].volunteerName).toBe(VOLUNTEER);
+    expect(JSON.stringify(desk.getData())).not.toContain("  Fatima Khan  ");
+  });
+
+  it("C1-e: a successful distribution result and saved record contain the volunteer name for the slip", () => {
+    const desk = makeDesk(stockOf(30), [AYESHA]);
+
+    const result = desk.distribute(AYESHA.cnic, "2026-12-14", "Sara Ahmed");
+
+    const accepted = expectAccepted(result);
+    expect(accepted.volunteerName).toBe("Sara Ahmed");
+    expect(accepted.slip).toBe("1");
+    expect(rationsOf(desk)[0]).toMatchObject({
+      slip: "1",
+      volunteerName: "Sara Ahmed",
+      cnic: AYESHA.cnic,
+      date: "2026-12-14",
+      packageName: "Small",
+      items: SMALL,
+    });
+  });
+
+  it("C1-f: a refused distribution with a valid Volunteer Name creates or modifies no record and saves no name", () => {
+    const desk = makeDesk({ ...SMALL, flour: 9 }, [AYESHA]);
+    const before = snapshot(desk);
+
+    const result = desk.distribute(AYESHA.cnic, "2026-12-14", "Fatima Khan");
+
+    expectRefusedUnchanged(
+      desk,
+      result,
+      before,
+      shortStockError("flour (need 10, have 9)"),
+    );
+    expect(rationsOf(desk)).toHaveLength(0);
+    expect(JSON.stringify(desk.getData())).not.toContain("Fatima Khan");
+  });
+
+  it("C1-f: a refused later attempt cannot change an earlier saved Volunteer Name", () => {
+    const desk = makeDesk(stockOf(30), [AYESHA]);
+    expectAccepted(desk.distribute(AYESHA.cnic, "2026-12-14", "Fatima Khan"));
+    const before = snapshot(desk);
+
+    const refused = desk.distribute(AYESHA.cnic, "2026-12-15", "Ali Raza");
+
+    expectRefusedUnchanged(desk, refused, before, MONTHLY_ERROR);
+    const rations = rationsOf(desk);
+    expect(rations).toHaveLength(1);
+    expect(rations[0].volunteerName).toBe("Fatima Khan");
+    expect(JSON.stringify(desk.getData())).not.toContain("Ali Raza");
+  });
+
+  it("C1-d: each saved Volunteer Name survives save and reload", () => {
+    const desk = makeDesk(stockOf(40), [AYESHA, SARA]);
+    expectAccepted(desk.distribute(AYESHA.cnic, "2026-12-14", "  Fatima Khan  "));
+    expectAccepted(desk.distribute(SARA.cnic, "2026-12-15", "Sara Ahmed"));
+
+    const reopened = createRationDesk(desk.getData());
+    const rations = rationsOf(reopened);
+
+    expect(rations).toHaveLength(2);
+    expect(rations.map((ration) => ration.volunteerName)).toEqual([
+      "Fatima Khan",
+      "Sara Ahmed",
+    ]);
   });
 });
