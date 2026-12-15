@@ -1,0 +1,863 @@
+===== PAGE 1 =====
+Assignment: Ration Desk
+SMIT BootCamp 8.0  ·  Spec-driven development, part 2  ·  Work alone
+Name: ______________________________   Roll no.: ______________
+The project. A welfare desk in Karachi gives free monthly ration to families who need it.
+Today they use a register and WhatsApp, so some families take ration twice, stock runs out
+without warning, and nobody knows how many families were helped. You will build their web
+app.
+Part 0 Start here
+What you will build
+Feature What it does
+1. Families Register a family and decide if it is eligible
+2. Stock Add flour, rice, sugar, oil and daal, and warn when stock is low
+3. Distribution day Give a family its monthly ration and print a slip number
+4. Monthly report How many families were helped, by area, and how much stock was used
+Client changes The client will change the rules twice while you work, like a real client
+Optional levels A real database (level 2 and login with roles (level 3, for those who finish
+early
+How you will work
+You will work like a developer in a software house. You write down what to build first, then AI
+helps you build it, then tests prove it works.
+Read the brief → Client meeting → AGENTS.md →
+For each feature: branch, spec, plan, tasks, tests, code, pull request → Client changes → README
+→ Submit
+What you hand in
+ Your GitHub link (public repository called ration-desk ).
+ Your live Vercel link.
+ Your answer sheet link Google Docs, “Anyone with the link: Viewerˮ).
+At the end you also answer the final questions without AI and show your app at your desk.
+Rules
+Work alone. You may discuss ideas, but write your own files.
+No feature code before its spec, plan and tasks are committed. Your Git history shows the
+order.
+One branch for each feature. Never commit straight to main . Everything goes into main
+through a pull request.
+SMIT BootCamp 8.0 · Ration Desk Page 1 of 26
+===== PAGE 2 =====
+Tests before code. Write the tests, see them fail, then build.
+You may use AI OpenCode or any AI coding tool) to write the files and the code. Read and
+correct every line. You will explain them without AI.
+No AI in the understanding check Part 2 and the final questions.
+Made-up data only. Your repository is public. Never use a real CNIC, phone number or name.
+No secrets on GitHub and no credit card anywhere. Everything here is free.
+If AI wants to run a command you do not understand, stop and ask.
+Stuck for 10 minutes? Look at the “Stuck?ˮ page at the end, then raise your hand.
+How you are marked 100
+Part What we look for Marks
+AGENTS.md and specs Clear rules for AI. Specs, plans and tasks that are complete,
+correct and match the code
+25
+Your tests Every rule tested, limits tested, tests written before code, all
+green
+20
+Git and pull requests One branch and one pull request for each feature, clear
+commits, self-review done
+15
+Working app The live app works by hand. Your lead also runs hidden tests on
+lib/ration-desk.ts
+20
+Understanding check Part 2, no AI 5
+Final questions and desk
+demo
+No AI. You explain your own project 15
+Optional levels Database (level 2 and login with roles (level 3 bonus
+SMIT BootCamp 8.0 · Ration Desk Page 2 of 26
+===== PAGE 3 =====
+Part 1 Learn the ideas
+Read this part carefully. Everything later uses these ideas. You already watched these videos in
+the last assignment. Watch them again if you need to:
+Video Link
+Spec-driven development 1 https://youtu.be/AjKFApDdffA
+Spec-driven development 2 https://youtu.be/yz-7Oczvg34
+Spec-driven development 3 https://youtu.be/hy8UstR2NEg
+AGENTS.md https://youtu.be/XDP94mYMCzA
+1.1 Spec-driven development in one minute
+In vibe coding you type a wish into AI and hope the result is right. AI then guesses everything you
+did not say, and the guesses change every time.
+In spec-driven development you first write down exactly what to build and how to check it. AI
+builds from those files, and tests check the result. When something changes, you change the files
+first, then the code.
+Simple rule: files first, then tests, then code. If the code and the spec disagree, one of them is
+wrong. Find out which.
+1.2 The four files
+File Answers the question Example line How often
+AGENTS.md How must AI work in this
+project?
+“Run npm test after every task.ˮ One for the whole
+project
+spec.md What do we build, and
+why?
+“R18 A family gets ration once a month.ˮ One for each
+feature
+plan.md How do we build it? “Save the data in the browser with
+localStorage.ˮ
+One for each
+feature
+tasks.md In which steps, and how
+do we check each one?
+“Task 4 R18 build the once-a-month
+check. Done when: tests R18-a and R18-
+b pass.ˮ
+One for each
+feature
+Not sure where a line goes? Ask yourself:
+Is it about how AI should behave on every task? It goes in AGENTS.md.
+Would the client understand it and care about it? It goes in the spec.
+Is it a technical choice (files, functions, storage)? It goes in the plan.
+Is it a small step to do now, with a check? It goes in tasks.
+Your project has templates in specs/_templates/  and a filled example for a different app (a
+school library) in specs/_example-library-loans/ . Open the example now and read it. It shows
+the level of detail we expect.
+SMIT BootCamp 8.0 · Ration Desk Page 3 of 26
+===== PAGE 4 =====
+1.3 Rule numbers connect everything
+Every client rule has a number, like R18. Each rule gets one or more acceptance criteria R18-a,
+R18-b). The same number then appears in a task, in a test name and next to the code. This lets
+anyone follow one rule from the client to the code.
+Brief: R18 → Spec: R18-a, R18-b → Task 4 R18 → Test “R18-a: ...ˮ → Code: distribute()
+1.4 Given / When / Then
+An acceptance criterion is a tiny story with real numbers:
+R8-a: Given a family of 5 with income 40,000 (8,000 per person),
+      when it is registered,
+      then its status is "eligible".
+Write criteria for the normal case and for the limits: exactly at the limit, just below it and just above
+it. Most bugs live at the limits.
+1.5 Next.js in five lines
+Your app uses Next.js with TypeScript. You do not need to know it well, because AI writes most
+of the code. You need to know where things live:
+Folder or command What it is
+app/ The pages. app/page.tsx  is the home page.
+app/families/page.tsx  becomes the page /families .
+lib/ration-desk.ts The business rules only: checks, calculations, data. No pages and no
+storage code here.
+tests/ Your automated tests.
+npm run dev Runs the app on your laptop at http://localhost:3000. Stop it with Ctrl +
+C.
+npm test Runs all the tests once.
+npm run build Checks that the whole app builds without errors, like Vercel does.
+1.6 The rules file is a contract
+The starter file lib/ration-desk.ts  already has the function names. Inside, each one only says
+“Not built yetˮ. You build the insides. Do not change the names, inputs or outputs, because your
+leadʼs hidden tests call them.
+Function What it does Example
+maskCnic(cnic) Hides the middle of a CNIC R9 "42101-1234567-1"  gives
+"42101-*******-1"
+createRationDesk(saved?) Makes a desk. Give it saved data
+and it continues from there
+const desk =
+createRationDesk()
+registerFamily(input) Checks and saves a family R1 to
+R10
+{ ok: true, status:
+"eligible" }  or { ok: false,
+error: "..." }
+SMIT BootCamp 8.0 · Ration Desk Page 4 of 26
+===== PAGE 5 =====
+Function What it does Example
+getFamily(cnic) Finds a family the family, or undefined
+addStock(item, quantity) Adds stock R12 addStock("rice", 50)
+getStock() Current stock of all 5 items { flour: 0, rice: 50, sugar:
+0, oil: 0, daal: 0 }
+getLowStockItems() Items that are running low R14 ["flour", "oil"]
+distribute(cnic, date) Gives ration R16 to R21. Date
+like "2026-12-14"
+{ ok: true, slip: "...",
+package: { ... } }
+getMonthlyReport(month) Report for a month like "2026-
+12"  R22 to R25
+{ familiesServed, byArea,
+stockUsed, notServed }
+getData() All data, ready to save save it in the browser, then give it
+back to createRationDesk
+Two more contract rules: each desk keeps its own data (no global variables), and every action
+returns a result instead of showing anything on the screen.
+1.7 Automated tests
+A test is a small piece of code that checks one acceptance criterion. You run all tests with one
+command, so you know in seconds if something broke. Here is one test:
+import { describe, it, expect } from "vitest";
+import { createRationDesk } from "@/lib/ration-desk";
+describe("Feature 1: Families", () => {
+  it("R3-a: a phone with 10 digits is refused", () => {
+    // Given a new, empty desk
+    const desk = createRationDesk();
+    // When we register a family with a 10-digit phone
+    const result = desk.registerFamily({
+      name: "Rashid Ali", cnic: "42101-1111111-1", phone: "0300123456",
+      area: "Orangi", members: 4, income: 20000,
+    });
+    // Then it is refused and nothing is saved
+    expect(result.ok).toBe(false);
+    expect(desk.getFamily("42101-1111111-1")).toBeUndefined();
+  });
+});
+Part Meaning
+describe("...") A group of tests
+it("R3-a: ...") One test. Its name starts with the criterion number
+expect(x).toBe(y) “x must be yˮ. Use it for simple values
+expect(x).toEqual({...}) For whole objects, for example the stock
+expect(x).toMatchObject({...}) For part of an object, for example { ok: true, status:
+"eligible" }
+SMIT BootCamp 8.0 · Ration Desk Page 5 of 26
+===== PAGE 6 =====
+When you run npm test  before the code exists, you see something like this. Red at this point is
+good: it proves the tests really check something.
+ ✓ tests/setup.test.ts (2 tests)
+ ❯ tests/01-families.test.ts (12 tests | 12 failed)
+   × R3-a: a phone with 10 digits is refused
+     → Not built yet
+ Test Files  1 failed | 1 passed (2)
+      Tests  12 failed | 2 passed (14)
+Never delete a test, add .skip  or .only , or change the expected answer just to make a test
+pass. If a test is wrong, fix the spec first and explain it in your pull request.
+1.8 Branches and pull requests
+main is the version that always works. For each feature you make a branch, do all the work there,
+then open a pull request PR to join it into main.
+main (always working)
+feature/01-families feature/02-stock
+spec plan tests code
+merge PR #2 merge PR #3
+On every push, GitHub runs your tests and the build (you will see a yellow dot, then a green tick or
+a red cross). Vercel makes a preview link for the branch. You read your own changes in the “Files
+changedˮ tab, then merge.
+Why bother? If a feature goes wrong, main still works. Each PR shows exactly what changed
+for one feature, so it is easy to review, explain and undo. Every software house works like this.
+1.9 Words you will see
+Word Meaning
+Repository (repo) Your project folder with its full history, on your laptop and on GitHub
+Commit A saved point in history with a short message
+Push / pull Push sends your commits to GitHub. Pull brings GitHubʼs commits to your
+laptop
+Branch A separate line of work. You build a feature on it without touching main
+Pull request PR A request on GitHub to join your branch into main. You review it first
+Merge Joining a branch into main
+Check / green tick GitHub runs your tests and build on every push. Green = passed, red = failed
+Deploy Putting the app online. Vercel does it on every push
+Preview link A live link Vercel makes for a branch, so you can test before merging
+Test A small piece of code that checks one rule and says pass or fail
+SMIT BootCamp 8.0 · Ration Desk Page 6 of 26
+===== PAGE 7 =====
+Word Meaning
+Acceptance criterion One Given / When / Then example that shows a rule works
+localStorage A small store inside the browser. Data stays after refresh, but only on that
+browser
+Environment variable A secret or setting kept outside the code, for example DATABASE_URL
+Part 2 Understanding check No AI
+Open only your answer sheet Part 3, step 10 shows how). Close everything else and put your
+phone away. Answer in your own words in English, Urdu or Roman Urdu. Time: 25 minutes.
+Marks: 10.
+ Write one line for each file: what goes in AGENTS.md, spec.md, plan.md and tasks.md?
+ Which file does each line belong in?
+a) “Run npm test after every task.ˮ
+b) “A family can get ration only once a month.ˮ
+c) “Save the data in the browser with localStorage.ˮ
+d) “Write the tests for R16 to R18, then build distribute().ˮ
+ What is a branch? Why do we make a new branch for each feature?
+ What is a pull request? Write 2 things you check before you merge one.
+ Turn this rule into one Given / When / Then with real numbers: “Phone must be 11 digits and
+start with 03.ˮ
+ Why do we write tests before the code? What should new tests show the first time you run
+them?
+ A test fails. Give two possible reasons, and say how you decide which one it is.
+ The client changes a rule after your feature is merged. Write your steps in order.
+Your lead checks the answers. 7 or more: carry on. Below 7 your lead gives a short recap
+first, then you carry on.
+Part 3 Set up (once)
+Internet: step 5 downloads about 110 MB. If the internet at the venue is slow, do steps 1 to 6 at
+home the night before, or ask your lead for the USB.
+SMIT BootCamp 8.0 · Ration Desk Page 7 of 26
+===== PAGE 8 =====
+Step 1 Install Node.js about 15 min
+ Go to nodejs.org and download the LTS version 24.x) for Windows. Your lead may also
+have it on a USB.
+ Run the installer. Keep all the normal options and click Next until it finishes.
+ Close Git Bash if it is open, then open it again.
+ Run:
+node -v
+npm -v
+You are done when: you see a version number for each, for example v24.13.0  and 11.6.2 .
+Step 2 Check Git about 2 min
+ In Git Bash run git --version .
+ If you did not set your name and email in the last assignment, run these with your own
+name and GitHub email:
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+You are done when: you see a Git version.
+Step 3 Get the starter project about 5 min
+ Copy SMITRation-Desk.zip from your lead. Right-click it and choose Extract All.
+ Move the folder ration-desk  to your Desktop.
+You are done when: you have a folder ration-desk  on your Desktop.
+Step 4 Open Git Bash in the project folder about 2 min
+ Open the ration-desk  folder. Right-click an empty space and choose Open Git Bash here.
+Windows 11 click “Show more optionsˮ first.)
+ Type ls  and press Enter.
+You are done when: you see AGENTS.md , CLIENT-BRIEF.md  and package.json . If not, you are in
+the wrong folder.
+SMIT BootCamp 8.0 · Ration Desk Page 8 of 26
+===== PAGE 9 =====
+Step 5 Install the project tools about 5 to 15 min
+ Run:
+npm install
+ Wait. Yellow “warnˮ lines are fine. It ends with “added ... packagesˮ.
+ It made a big folder called node_modules . Never upload it: .gitignore  already keeps it out
+of Git.
+You are done when: the command finished without a red “ERR!ˮ line.
+Step 6 Run the tests and the app about 5 min
+ Run npm test . You should see Tests 2 passed.
+ Run npm run dev  and open http://localhost:3000 in your browser. You see “Ration Desk:
+Not built yet...ˮ.
+ Go back to Git Bash and press Ctrl  C to stop the app.
+You are done when: 2 tests pass and the page opens.
+Step 7 Put the starter on GitHub about 10 min
+ On github.com click +, then New repository. Name: ration-desk . Choose Public. Do not
+add a README, .gitignore or license. Click Create repository. Copy its HTTPS link.
+ In Git Bash run these one by one. Use your own link in the fifth line:
+git init
+git add .
+git commit -m "Starter files"
+git branch -M main
+git remote add origin https://github.com/YOUR-NAME/ration-desk.git
+git push -u origin main
+ Refresh the GitHub page. Click the Actions tab. After 1 or 2 minutes the run “Testsˮ gets a
+green tick.
+You are done when: your files are on GitHub and Actions shows a green tick.
+Step 8 Put it live on Vercel about 10 min
+ Go to vercel.com and sign in with GitHub Hobby plan, free). Click Add New, then Project.
+ Find ration-desk  and click Import. Not in the list? Click the link to adjust GitHub
+permissions and allow it.
+ Vercel finds Next.js by itself. Do not change anything. Click Deploy.
+ Open your live link. You see the same “Not built yetˮ page.
+You are done when: your live link works. From now on, every merge into main updates it.
+SMIT BootCamp 8.0 · Ration Desk Page 9 of 26
+===== PAGE 10 =====
+Step 9 Open your AI tool about 5 min
+ Open OpenCode (or your AI coding tool) in the ration-desk  folder.
+ Check that a free model replies.
+You are done when: AI replies inside your project folder.
+Step 10 Open your answer sheet about 5 min
+ Upload Ration-Desk-Answer-Sheet.docx to Google Drive. Right-click it and choose Open
+with, Google Docs.
+ Fill Part A your name, roll no., GitHub link and live link.
+ Click Share, choose “Anyone with the linkˮ, Viewer.
+You are done when: Part A is filled and the sheet is shared.
+What is in your project folder
+File or folder What it is for Who changes it
+CLIENT-BRIEF.md What the client wants: rules R1 to R26 Nobody
+AGENTS.md Rules that AI must follow in this project (a template) You Part 6
+specs/_templates/ Empty spec, plan and tasks files to copy for each
+feature
+Nobody, you copy
+them
+specs/_example-library-
+loans/
+Filled example for a different app Nobody
+lib/ration-desk.ts The rules file (the contract) You  AI
+app/ The pages You  AI
+tests/ Your tests. setup.test.ts  only checks the tools
+work
+You  AI
+.github/ The test check that runs on GitHub, and your pull
+request template
+Nobody
+.env.example Names of secret settings for levels 2 and 3 (no real
+values)
+Nobody
+README.md The front page of your repository You Part 11
+package.json Project tools and commands Only if a level
+needs a new tool
+SMIT BootCamp 8.0 · Ration Desk Page 10 of 26
+===== PAGE 11 =====
+Part 4 Read the client brief
+ Open CLIENT-BRIEF.md  and read it twice. In OpenCode you can ask AI to explain it in simple
+words.)
+ Some details are missing on purpose, like in a real project. Find them.
+ Write at least 4 questions for the client in your answer sheet, Part C. Good questions are
+exact. Bad: “Tell me more about stock.ˮ Good: “When exactly is an item running low?ˮ
+Ideas to look at: any word in the brief that two people could read in two ways, such as “lowˮ,
+“once a monthˮ, “slip numberˮ, “whole numberˮ. Also think about what happens to a family whose
+status is “reviewˮ.
+Part 5 The client meeting
+Your lead plays the client in a short meeting with everyone (about 20 minutes).
+ Ask your exact questions. Listen to everyone elseʼs questions too.
+ Write each answer in your answer sheet, Part C, with the rule it changes.
+ After the meeting your lead posts all the answers in the group. Check that yours match.
+ Later, copy each answer into section 7 “Questions and client answersˮ) of the spec it belongs
+to.
+Do not guess an answer the client did not give. If you find a new question later, ask your lead.
+In real work a guess in a spec becomes a bug in the code.
+Part 6 Write AGENTS.md (your first pull request)
+AGENTS.md is read by AI before every task. It holds the rules for how to work in this project. It
+does not hold features (those go in specs). Open it: it has headings, hints and the line “Write
+hereˮ.
+What each section must contain
+Section Write One example
+1. About the
+project
+2 or 3 lines: the app and its users “A web app for a welfare desk. Volunteers
+register families and give monthly ration.ˮ
+2. Tech and
+folders
+What goes in app/ , lib/ ,
+tests/ , specs/
+“Business rules only in lib/. Pages only in app/.ˮ
+3. Commands Already filled —
+4. How we work The order AI must follow “Read the featureʼs spec, plan and tasks first.
+Do one task, then stop.ˮ
+5. Code rules How code should look “Small functions with clear names. No new
+libraries without asking.ˮ
+6. Testing rules What a good test looks like “Every acceptance criterion has a test named
+with its ID.ˮ
+7. Git rules Branches and commits “Never commit to main. Commit after every
+task.ˮ
+SMIT BootCamp 8.0 · Ration Desk Page 11 of 26
+===== PAGE 12 =====
+Section Write One example
+8. Safety and data Data, privacy, secrets, risky
+actions
+“Never show a full CNIC on screen.ˮ
+9. A task is done
+when
+Your checklist “npm test and npm run build pass, and the task
+is ticked.ˮ
+10. Function names Already filled. Do not change it —
+Your AGENTS.md is ready when:
+☐ There is no “Write hereˮ left.
+☐ Sections 4 to 9 have at least 12 rules in total, each short and clear.
+☐ There are rules about tests that must never be deleted or skipped, about one task at a time,
+about made-up data, and about secrets.
+☐ No feature rules (like R8 are in it.
+☐ You can explain every line without looking.
+Step 1 Make a branch for it about 2 min
+git switch main
+git pull
+git switch -c setup/agents-md
+You are done when: Git Bash shows (setup/agents-md)  at the end of the line.
+Step 2 Write AGENTS.md AI allowed about 40 min
+ Ask AI to suggest rules (use Plan mode, so it does not change files):
+Read CLIENT-BRIEF.md, AGENTS.md and lib/ration-desk.ts. Suggest short rules 
+for each "Write here" in AGENTS.md. Rules must be about how to work, not about 
+features. Do not change any file.
+ Choose the rules that fit. Reject at least one and write why in your answer sheet, Part D.
+ Write AGENTS.md yourself, or let AI write it in Build mode, then read and fix every line.
+You are done when: the checklist above is all ticked.
+Step 3 Commit and push about 3 min
+git add AGENTS.md
+git commit -m "AGENTS.md: rules for AI"
+git push -u origin setup/agents-md
+You are done when: GitHub shows a yellow bar: “setup/agents-md had recent pushesˮ.
+SMIT BootCamp 8.0 · Ration Desk Page 12 of 26
+===== PAGE 13 =====
+Step 4 Open your first pull request about 10 min
+ On your GitHub repository page click Compare & pull request. Or open the link that Git
+Bash printed after the push.)
+ Check the top line: base: main ← compare: setup/agents-md.
+ Title: AGENTS.md: rules for AI . The description already has the template. Fill what fits;
+write “not neededˮ for the rest.
+ Click Create pull request.
+ Wait for the check: a yellow dot, then a green tick “All checks have passedˮ. Vercel also
+adds a comment with a preview link.
+ Click the Files changed tab. Read your file once more as a reviewer. Fix anything on your
+laptop, then commit and push again: the PR updates by itself.
+ Back on the Conversation tab click Merge pull request, then Confirm merge.
+You are done when: the PR shows a purple “Mergedˮ label.
+Step 5 Bring main up to date on your laptop about 2 min
+git switch main
+git pull
+You are done when: Git Bash shows (main)  and AGENTS.md on your laptop has your rules. Write
+the PR link in your answer sheet.
+SMIT BootCamp 8.0 · Ration Desk Page 13 of 26
+===== PAGE 14 =====
+Part 7 The feature loop
+You build every feature with the same 10 steps. This part uses Feature 1 as the example. For the
+other features, change the number and name (for example 02-stock ). Part 8 lists what each
+feature needs.
+1 Branch → 2 Spec → 3 Check spec → 4 Plan + tasks → 5 Tests (red) → 6 Code (green)
+→ 7 Try by hand → 8 Final checks → 9 Pull request → 10 Review + merge
+Step 1 Make the branch and folder about 3 min
+git switch main
+git pull
+git switch -c feature/01-families
+mkdir specs/01-families
+cp specs/_templates/*.md specs/01-families/
+You are done when: ls specs/01-families  shows plan.md spec.md tasks.md  and Git Bash
+shows (feature/01-families) .
+Step 2 Write the spec AI allowed about 30 min
+ In AI, use Plan mode first to discuss, then Build mode to write. Send:
+Read AGENTS.md, CLIENT-BRIEF.md and specs/_example-library-loans/spec.md.
+We are writing the spec for Feature 1: Families (rules R1 to R10).
+The client also said: (paste the meeting answers for these rules).
+Fill specs/01-families/spec.md. Keep the template headings.
+Write at least one Given/When/Then with real numbers for every rule,
+and criteria for limits (at, just below, just above).
+Do not write any code. Ask me if anything is unclear.
+ Answer AIʼs questions only from the brief and the meeting. Unknown? Ask your lead.
+You are done when: specs/01-families/spec.md  is filled and has no code in it.
+SMIT BootCamp 8.0 · Ration Desk Page 14 of 26
+===== PAGE 15 =====
+Step 3 Check the spec yourself No AI about 20 min
+Read the spec slowly, with the brief open next to it. Tick each line:
+☐ Every rule of this feature is there, with its number, in your own simple words.
+☐ Every client answer from the meeting is used, and listed in section 7.
+☐ Every rule has at least one acceptance criterion, numbered like R8-a, with real numbers.
+☐ Rules with a limit have criteria for at, just below and just above the limit.
+☐ Refusals say what must not change (for example: nothing is saved).
+☐ At least 3 edge cases, and a “Not includedˮ list.
+☐ Nothing the client did not ask for. AI likes to add extra features: remove them.
+☐ No code, file names or libraries (those belong in the plan).
+Fix what is wrong, set Status to Checked, then commit:
+git add specs
+git commit -m "Spec: families"
+You are done when: every box is ticked and the spec is committed.
+Step 4 Write the plan and tasks AI allowed about 30 min
+ Send:
+Read AGENTS.md, lib/ration-desk.ts and specs/01-families/spec.md.
+Fill specs/01-families/plan.md and specs/01-families/tasks.md.
+Keep the template headings. In the test plan, give every acceptance
+criterion its own test. Tasks: tests first, then code, each task
+30 minutes or less, each with rule numbers and a "Done when" check.
+Do not write any code.
+ Check the plan: every rule appears in the functions table; every criterion has a test in the
+test plan; no new rules were added (new rules go in the spec first).
+ Check the tasks: test tasks come before code tasks; each task is small, names its rules, its
+files and a “Done whenˮ check; the last task is “run npm test and npm run buildˮ.
+ Commit:
+git add specs
+git commit -m "Plan and tasks: families"
+You are done when: spec, plan and tasks are committed and there is still no feature code.
+SMIT BootCamp 8.0 · Ration Desk Page 15 of 26
+===== PAGE 16 =====
+Step 5 Write the tests first AI allowed about 30 min
+ Send:
+Do only the test task in specs/01-families/tasks.md:
+write tests/01-families.test.ts with one test for every acceptance
+criterion in the spec. Name each test with its ID, like "R8-a: ...".
+Import from "@/lib/ration-desk". Do not change lib/ or app/.
+Then stop.
+ Read every test. Does the expected answer match the spec? You decide the expected
+answers, not AI.
+ Run npm test . The new tests must fail with “Not built yetˮ. A new test that passes now
+checks nothing: fix it.
+ Commit:
+git add tests
+git commit -m "Tests: families (failing)"
+You are done when: every acceptance criterion has a test with its ID, and the new tests are red.
+Step 6 Build one task at a time AI allowed about 60 to 90 min
+ Start a new chat. Send (change the task number each time):
+Read AGENTS.md and the files in specs/01-families/.
+Do only Task 2. Then stop and tell me how to check it.
+ Read what AI changed. Run npm test . Did the right tests turn green? Did any old test turn
+red?
+ A test still fails? First decide: is the test wrong (check the spec) or the code? Then fix the
+right one.
+ Tick the task in tasks.md  (change [ ]  to [x] ) and commit:
+git add .
+git commit -m "Task 2: register checks for name, CNIC and phone"
+ Repeat for every task.
+You are done when: all tasks are ticked and npm test  is all green.
+Step 7 Try it by hand No AI about 15 min
+ Run npm run dev  and open http://localhost:3000.
+ Use the screen like a volunteer would, with made-up data. Try wrong inputs too.
+ Refresh the page. Is the data still there?
+ Found a problem? Is it in the spec? If yes, the code is wrong: add a test that shows it, then
+fix it. If no, ask your lead (the client).
+You are done when: the screen does everything in Part 8 for this feature.
+SMIT BootCamp 8.0 · Ration Desk Page 16 of 26
+===== PAGE 17 =====
+Step 8 Final checks about 10 min
+ Run both:
+npm test
+npm run build
+ Both must pass. A build error in a test file? Often toMatchObject  fixes it (see “Stuck?ˮ).
+ Open spec.md  and set Status to Done. Check that spec, plan, tasks and code still agree.
+ Commit:
+git add .
+git commit -m "Feature 1 done"
+You are done when: tests and build are green and everything is committed.
+Step 9 Push and open a pull request about 10 min
+ Push the branch:
+git push -u origin feature/01-families
+ On GitHub click Compare & pull request. Check base: main ← compare: feature/01-
+families.
+ Title: Feature 1: Families . Fill every part of the template: rules covered, number of tests,
+how you checked by hand, what AI got wrong, a screenshot.
+ Click Create pull request. Wait for the green tick. Open the Vercel preview link from the
+botʼs comment and try the feature online.
+You are done when: the PR has a green tick and the preview link works.
+Step 10 Review and merge about 15 min
+ Click Files changed. Read every file like a reviewer. Is there anything you cannot explain?
+Ask AI to explain it, or simplify it.
+ Need a fix? Fix it on your laptop, commit and push. The PR updates by itself.
+ Tick the self-review boxes in the PR description. Then Merge pull request, Confirm merge.
+ On your laptop:
+git switch main
+git pull
+npm test
+ Write the PR link and your notes in the answer sheet, Part D.
+You are done when: the PR is merged, main is green on your laptop, and the live link shows the
+feature.
+SMIT BootCamp 8.0 · Ration Desk Page 17 of 26
+===== PAGE 18 =====
+Part 8 The four features
+Build them in this order, each with the full loop from Part 7. Start the next feature only after the last
+one is merged.
+For every feature: data is saved in the browser (localStorage) so it stays after refresh. Use
+getData()  to save and createRationDesk(saved)  to load. Every page has a small menu with
+links to the other pages. Show the CNIC masked everywhere R9. Errors are shown in clear,
+simple words.
+Feature 1 Families
+Branch Spec folder Test file
+feature/01-families specs/01-families/ tests/01-families.test.ts
+Rules: R1 to R10 (read them in CLIENT-BRIEF.md ).
+The screen must have:
+A form: head of family name, CNIC, phone, area (a list of the 5 areas), members, monthly
+income, and a Register button.
+After registering: the status (eligible, review or not eligible), or a clear error.
+A list of families: name, masked CNIC, area, members, status.
+Think about (and ask, if the brief does not say):
+Exactly 8,000 and exactly 12,000 per person. What about 8,000.33?
+Income 0. Members 2.5. A CNIC with spaces.
+The same CNIC a second time.
+Your tests: at least 10. Include the limits of R5 and R8.
+Feature 1 is done when: all R1 to R10 criteria have green tests and the page works with refresh.
+SMIT BootCamp 8.0 · Ration Desk Page 18 of 26
+===== PAGE 19 =====
+Feature 2 Stock
+Branch Spec folder Test file
+feature/02-stock specs/02-stock/ tests/02-stock.test.ts
+Rules: R11 to R15 (read them in CLIENT-BRIEF.md ).
+The screen must have:
+A form: item (a list of the 5 items) and quantity, and an Add stock button.
+A table with the current amount of each item and its unit (kg or litres).
+A clear warning that names every item that is running low.
+The two packages Small and Large) shown for the volunteer.
+Think about (and ask, if the brief does not say):
+When exactly is an item “running lowˮ? Ask the client. What about exactly at that level?
+Quantity 0, 5 or 2.5. An unknown item.
+Show that refused stock changes nothing.
+Your tests: at least 6. Include “exactly at the low levelˮ.
+Feature 2 is done when: all R11 to R15 criteria have green tests and the warning shows and hides
+correctly.
+Feature 3 Distribution day
+Branch Spec folder Test file
+feature/03-distribution specs/03-distribution/ tests/03-
+distribution.test.ts
+Rules: R16 to R21 (read them in CLIENT-BRIEF.md ).
+The screen must have:
+A CNIC box, a date (today by default) and a Give ration button.
+On success, a slip: slip number, family name, masked CNIC, area, date, package size and
+the 5 amounts.
+On refusal, the reason in simple words (not registered, not eligible, already received, not
+enough stock).
+The stock and the low-stock warning update after each ration.
+Think about (and ask, if the brief does not say):
+What does “once a monthˮ mean exactly? Ask. 31 December, then 1 January?
+Which check comes first if several fail?
+What does a slip number look like? Does a refused try use a number? Ask.)
+A family of 4 and a family of 5. Stock that is exactly enough.
+Your tests: at least 8. Show that a refusal changes nothing (stock and slip numbers).
+Feature 3 is done when: all R16 to R21 criteria have green tests and a full ration works by hand
+from registering to slip.
+SMIT BootCamp 8.0 · Ration Desk Page 19 of 26
+===== PAGE 20 =====
+Feature 4 Monthly report
+Branch Spec folder Test file
+feature/04-report specs/04-report/ tests/04-report.test.ts
+Rules: R22 to R26 (read them in CLIENT-BRIEF.md ).
+The screen must have:
+A month picker.
+Families served, a table by area (all 5 areas, even 0, stock used (all 5 items).
+The list of eligible families not served this month (name and masked CNIC.
+A Download CSV button. The file opens in Excel with the same numbers.
+Think about (and ask, if the brief does not say):
+Rations from last month must not count.
+A month with no rations at all.
+What should the CSV contain? Write it in the spec.
+Your tests: at least 5. R26 can be a check by hand, or a test for your CSV function.
+Feature 4 is done when: all R22 to R25 criteria have green tests and the CSV opens correctly.
+SMIT BootCamp 8.0 · Ration Desk Page 20 of 26
+===== PAGE 21 =====
+Part 9 The client changes the rules
+Real clients change their minds. You will get two change cards from your lead:
+Card You get it when Branch
+Change 1 Feature 3 is merged. Show your lead the merged
+PR
+change/1-...  (the card gives
+the name)
+Change 2 Feature 4 is merged change/2-...
+A change card can change an old rule, add a new input or add a new number to a result. Work in
+this order:
+ New branch from an up-to-date main (the card gives the name).
+ Specs first. Open the spec of every feature the card affects. Change or add the rule, add new
+acceptance criteria, and write a line in the Change log, like v2 (date): Change 1, (short name
+from the card) .
+ Plan and tasks. Add a “Change 1ˮ section to the plan and new tasks at the end of the tasks file.
+ Contract. If the card adds an input or output, add it to the types in lib/ration-desk.ts  and to
+AGENTS.md section 10.
+ Commit: git commit -m "Change 1: specs updated" .
+ Tests. Check every old test: does it still agree with the new spec? Change only the ones that
+disagree, and write why in the PR. Add at least 3 new tests for the change. Run them: the new
+ones are red. Commit.
+ Code, one task at a time, until all tests (old and new) are green. Run npm run build .
+ Pull request titled like Change 1: (short name from the card) . Review, merge, pull main.
+If you change the code before the spec, your Git history will show it. In the final questions you
+will explain what changed in each file, so keep notes in your answer sheet, Part E.
+Part 10 Optional levels for those who finish early
+Start a level only when Features 1 to 4 and both changes are merged. Each level uses the same
+loop: its own branch, spec, plan, tasks, tests and pull request.
+Safety for both levels: free plans only, never a credit card. Your own Neon project, not a
+friendʼs. Secrets only in .env.local  on your laptop and in Vercelʼs Environment Variables,
+never on GitHub. Made-up data only. If any page asks for payment, stop and ask your lead.
+Level 2 A real database Neon)
+Goal: data lives in a Postgres database instead of the browser, so two laptops see the same
+families and stock.
+Branch and
+spec
+feature/05-database , specs/05-database/
+SMIT BootCamp 8.0 · Ration Desk Page 21 of 26
+===== PAGE 22 =====
+Must have Families, stock, rations and the last slip number saved in database tables (not one
+big text field). The SQL that makes the tables is in the repo, for example
+db/schema.sql .
+All rules stay in lib/ration-desk.ts . Database code lives in its own file, for
+example lib/db.ts , and runs only on the server.
+All your tests, and the hidden tests, still pass. The rules need no database to test.
+Open the live link on two devices: both show the same data.
+Set up  In your Vercel project open the Storage tab and create a Neon Postgres)
+database on the Free plan. Pick a region close to Pakistan (for example
+Singapore). Connect it to your project: Vercel adds DATABASE_URL  to its
+Environment Variables. Button names may change a little.)
+ Open the database in the Neon console. Run your schema.sql  in the SQL Editor.
+ Click Connect, copy the connection string, and make a file .env.local  (copy
+.env.example ) with DATABASE_URL=... .
+ Run npm install @neondatabase/serverless  and commit package.json
+and package-lock.json .
+Tips GitHubʼs test check has no DATABASE_URL . Connect only inside functions, never
+at the top of a file, or the build fails.
+Never import the database file into a page that has "use client"  at the top.
+The free database sleeps after a few minutes. The first click after that is slower.
+That is normal.
+Done when data stays after you clear the browserʼs data, two devices see the same data, and the
+PR is green.
+Level 3 Login and roles Neon Auth)
+Goal: only signed-in people use the app, and only a supervisor can approve. Neon Auth is Better
+Auth, a popular login library, run for you by Neon. Level 3 needs level 2.
+Branch and
+spec
+feature/06-login , specs/06-login/
+Must have Sign up, sign in and sign out with email and password. Every page except sign-in
+and sign-up needs a signed-in user.
+Two roles. Supervisor emails are listed in an environment variable
+SUPERVISOR_EMAILS . Everyone else is a volunteer.
+Only a supervisor can: approve a “reviewˮ family (it becomes eligible, and we
+keep who approved it) and approve any action that the client says needs a
+supervisor (you will meet one in the client changes; the supervisorʼs own name is
+used).
+The server refuses a volunteer, not only the button. Hiding a button is not security.
+The page shows who is signed in.
+SMIT BootCamp 8.0 · Ration Desk Page 22 of 26
+===== PAGE 23 =====
+Set up  In the Neon console open your project, go to Auth and turn Neon Auth on. Copy
+the Auth URL into .env.local  as NEON_AUTH_BASE_URL .
+ Make a secret in Git Bash with openssl rand -base64 32  and put it in
+.env.local  as NEON_AUTH_COOKIE_SECRET .
+ Run npm install @neon/auth  and follow the official Next.js quick start:
+neon.com/docs/auth/quick-start/nextjs-api-only. Check the docs: AI may know an
+older version.
+ Add the same variables in Vercel Settings, Environment Variables), then redeploy.
+ In Neonʼs Auth settings add your Vercel link as a trusted domain. Otherwise sign-in
+on the live link says “Invalid originˮ.
+Tests Put the role check in a small function (for example canApprove(email,
+supervisors) ) and test it. Test the rules for approving a family too.
+Done when signed out you are sent to sign-in, a volunteer cannot approve (even by calling the
+server), a supervisor can, and the live link works.
+SMIT BootCamp 8.0 · Ration Desk Page 23 of 26
+===== PAGE 24 =====
+Part 11 Finish and submit
+Step 1 Write the README AI allowed about 20 min
+ Make a branch: git switch -c docs/readme .
+ Fill README.md : live link, what the app does, features ticked, how to run it and its tests.
+ Commit, push, pull request, merge.
+You are done when: your repositoryʼs front page explains the app and has the live link.
+Step 2 Final check No AI about 15 min
+☐ All pull requests are merged. main  has a green tick on GitHub.
+☐ The live link works in a private (incognito) window: register, add stock, give ration, see the
+report.
+☐ Every feature has spec.md , plan.md  and tasks.md  with Status Done and all tasks ticked.
+☐ Both changes are in the specs, the tests and the code.
+☐ Your Git history shows spec, then plan and tasks, then tests, then code, for each feature.
+☐ No real data, no .env.local  file and no secrets on GitHub.
+☐ Your answer sheet Parts A to G are filled.
+You are done when: every box is ticked.
+Step 3 Submit about 5 min
+Send the three links in the form your lead shares: GitHub link, live link, answer sheet link.
+You are done when: your lead confirms they have your links.
+After you submit
+Final questions (about 45 minutes, no AI, laptop closed). They ask about your own project:
+your files, your tests, your pull requests and your decisions.
+Desk demo 5 minutes): give one ration on your live app, show one pull request, run your tests,
+and follow one rule from the brief to its test and its code.
+SMIT BootCamp 8.0 · Ration Desk Page 24 of 26
+===== PAGE 25 =====
+Help: Stuck?
+First read the error slowly: the useful line is often near the top or the bottom. You can ask AI
+Explain this error in simple words. Do not change any files.
+Problem What to do
+npm  or node  “command not foundˮ Install Node.js Part 3, then close and reopen Git Bash.
+npm install  is very slow or fails Run it again. Still failing? Ask your lead for the USB, or do it at
+home.
+npm install  shows “EPERMˮ, or
+everything is very slow
+Your folder may be inside OneDrive (files show a cloud icon).
+Move the project to C:\dev\ration-desk , delete
+node_modules  and run npm install  again.
+A test says “Not built yetˮ Normal: that function is not built yet. Build it with a task.
+“Port 3000 is in useˮ Another npm run dev  is running. Close that Git Bash
+window, or open the link the message shows (like 3001.
+Tests pass on my laptop, but GitHub
+shows a red cross
+On the PR click the failed check, then “Detailsˮ, and read the
+log. Usual reasons: a file is not committed, or npm run
+build  fails. Run npm run build  on your laptop.
+Build error in a test: “Property ... does
+not exist on typeˮ
+Check the whole result instead, for example
+expect(result).toMatchObject({ ok: true, status:
+"eligible" }) .
+Data is gone after refresh The page does not save to localStorage after each action, or
+does not load from it. Check your plan and add a task.
+“Hydrationˮ error in the browser localStorage was read too early. Read it inside useEffect  in
+a "use client"  page.
+git push  says “rejectedˮ Run git pull , then push again.
+“src refspec ... does not match anyˮ You have not committed yet, or the branch name is wrong.
+Run git status  and git branch .
+I committed on main by mistake Do not push. Ask your lead.
+“Merge conflictˮ Do not panic and do not delete files. Ask your lead.
+“LF will be replaced by CRLFˮ Only a warning. Ignore it.
+Vercel deployment failed Open the deployment and read the build log. It is usually the
+same error as npm run build  on your laptop.
+AI changed files I did not ask for Check with git status  and git diff . Undo one file with
+git restore FILE  (only for changes not yet committed).
+Help: Git commands
+Command What it does
+git status Which branch am I on, and which files changed?
+git switch main Go to main
+git pull Get the latest commits from GitHub
+SMIT BootCamp 8.0 · Ration Desk Page 25 of 26
+===== PAGE 26 =====
+Command What it does
+git switch -c feature/02-stock Make a new branch and go to it
+git branch List branches. The one with * is the current one
+git add . Choose all changed files for the next commit
+git commit -m "Message" Save a point in history
+git push -u origin feature/02-stock Send a new branch to GitHub the first time
+git push Send new commits after that
+git log --oneline See your history, newest first
+git diff See changes that are not committed yet
+Before you merge any pull request
+☐ The branch has the spec, plan and tasks for this feature, committed before the code.
+☐ Every rule is in the spec, a task and a test.
+☐ The check has a green tick, and the Vercel preview works.
+☐ I read every line in “Files changedˮ and can explain it.
+☐ The PR description is filled: rules, tests, check by hand, what AI got wrong, screenshot.
+☐ No real data and no secrets.
+SMIT BootCamp 8.0 · Ration Desk Page 26 of 26
