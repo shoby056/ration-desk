@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AppIcon } from "../_components/icons";
 import {
   ITEMS,
   ITEM_UNITS,
@@ -109,135 +110,270 @@ export default function DistributionPage() {
   }
 
   return (
-    <main>
-      <h1>Distribution day</h1>
-
-      <form onSubmit={handleSubmit}>
-        <p>
-          <label htmlFor="cnic">CNIC</label>
-          <br />
-          <input
-            id="cnic"
-            name="cnic"
-            type="text"
-            required
-            placeholder="42101-1234567-1"
-            autoComplete="off"
-          />
-        </p>
-
-        <p>
-          <label htmlFor="date">Distribution date</label>
-          <br />
-          <input
-            id="date"
-            name="date"
-            type="date"
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </p>
-
-        <p>
-          <label htmlFor="volunteerName">Volunteer name</label>
-          <br />
-          <input
-            id="volunteerName"
-            name="volunteerName"
-            type="text"
-            autoComplete="off"
-          />
-        </p>
-
-        <button type="submit">Give Ration</button>
-      </form>
-
-      {errors.length > 0 ? (
-        <div role="alert">
-          {errors.map((error) => (
-            <p key={error}>{error}</p>
-          ))}
+    <main className="page-content">
+      <header className="page-header">
+        <div className="page-header-copy">
+          <p className="eyebrow">Ration handout</p>
+          <h1 className="page-title">Distribution day</h1>
+          <p className="page-subtitle">
+            Verify the family, record the volunteer name, and give the monthly
+            ration package with a clear slip.
+          </p>
         </div>
-      ) : null}
+        <div className="page-actions">
+          <span className="badge badge-info">
+            <AppIcon name="distribution" size={14} />
+            One handout per family each month
+          </span>
+        </div>
+      </header>
+
+      <div className="content-grid content-grid--form">
+        <section className="card">
+          <header className="card-header">
+            <div>
+              <h2 className="card-title">Give ration</h2>
+              <p className="card-subtitle">
+                Enter the family CNIC, distribution date and volunteer name.
+              </p>
+            </div>
+            <span className="card-icon">
+              <AppIcon name="distribution" size={20} />
+            </span>
+          </header>
+
+          <form className="form-grid" onSubmit={handleSubmit}>
+            <div className="field field--full">
+              <label htmlFor="cnic">CNIC</label>
+              <input
+                id="cnic"
+                name="cnic"
+                type="text"
+                required
+                placeholder="42101-1234567-1"
+                autoComplete="off"
+              />
+              <p className="field-hint">Format: 5 digits - 7 digits - 1 digit.</p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="date">Distribution date</label>
+              <input
+                id="date"
+                name="date"
+                type="date"
+                required
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="volunteerName">Volunteer name</label>
+              <input
+                id="volunteerName"
+                name="volunteerName"
+                type="text"
+                autoComplete="off"
+                placeholder="e.g. Fatima Khan"
+              />
+              <p className="field-hint">Required to record who gave the ration.</p>
+            </div>
+
+            <div className="form-actions">
+              <button type="submit" className="btn btn-primary">
+                <AppIcon name="check" size={17} />
+                Give Ration
+              </button>
+            </div>
+          </form>
+
+          {errors.length > 0 ? (
+            <div role="alert" className="alert alert-error" style={{ marginTop: 18 }}>
+              <span className="alert-icon">
+                <AppIcon name="alert" size={18} />
+              </span>
+              <div className="alert-body">
+                <p className="alert-title">Ration could not be given</p>
+                {errors.map((error) => (
+                  <p key={error}>{error}</p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <aside className="card">
+          <header className="card-header">
+            <div>
+              <h2 className="card-title">Low-stock warning</h2>
+              <p className="card-subtitle">Check available items before handing out.</p>
+            </div>
+            <span className="card-icon">
+              <AppIcon name="alert" size={20} />
+            </span>
+          </header>
+
+          {lowItems.length === 0 ? (
+            <div className="alert alert-success">
+              <span className="alert-icon">
+                <AppIcon name="check" size={18} />
+              </span>
+              <div className="alert-body">
+                <p className="alert-title">No items are running low</p>
+                <p>All five ration items are above the warning level.</p>
+              </div>
+            </div>
+          ) : (
+            <div role="alert" className="alert alert-warning">
+              <span className="alert-icon">
+                <AppIcon name="alert" size={18} />
+              </span>
+              <div className="alert-body">
+                <p className="alert-title">
+                  The following items are running low (10 or less):
+                </p>
+                <ul>
+                  {lowItems.map((item) => (
+                    <li key={item}>
+                      <strong>{item}</strong>: {stock[item]} {ITEM_UNITS[item]} left
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
 
       {slip ? (
-        <section aria-label="Distribution slip">
-          <h2>Distribution slip</h2>
-          <dl>
-            <dt>Slip number</dt>
-            <dd>{slip.slip}</dd>
-            <dt>Family name</dt>
-            <dd>{slip.name}</dd>
-            <dt>CNIC</dt>
-            <dd>{slip.maskedCnic}</dd>
-            <dt>Area</dt>
-            <dd>{slip.area}</dd>
-            <dt>Date</dt>
-            <dd>{slip.date}</dd>
-            <dt>Volunteer name</dt>
-            <dd>{slip.volunteerName}</dd>
-            <dt>Package</dt>
-            <dd>{slip.packageName}</dd>
+        <section
+          aria-label="Distribution slip"
+          className="card slip-card u-mt-20"
+        >
+          <div className="slip-header">
+            <div>
+              <p className="eyebrow">Handout record</p>
+              <h2 className="card-title">Distribution slip</h2>
+              <p className="card-subtitle">
+                Ration was given successfully and stock has been updated.
+              </p>
+            </div>
+            <span className="slip-number">
+              <AppIcon name="check" size={15} />
+              Slip #{slip.slip}
+            </span>
+          </div>
+
+          <dl className="detail-grid">
+            <div className="detail-item">
+              <dt>Slip number</dt>
+              <dd>{slip.slip}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>Family name</dt>
+              <dd>{slip.name}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>CNIC</dt>
+              <dd className="cell-mono">{slip.maskedCnic}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>Area</dt>
+              <dd>{slip.area}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>Date</dt>
+              <dd>{slip.date}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>Volunteer name</dt>
+              <dd>{slip.volunteerName}</dd>
+            </div>
+            <div className="detail-item">
+              <dt>Package</dt>
+              <dd>
+                <span className="badge badge-info">{slip.packageName}</span>
+              </dd>
+            </div>
           </dl>
+
+          <div className="table-wrap">
+            <table className="table-compact">
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col" className="is-right">
+                    Quantity
+                  </th>
+                  <th scope="col">Unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ITEMS.map((item) => (
+                  <tr key={item}>
+                    <td className="cell-strong" style={{ textTransform: "capitalize" }}>
+                      {item}
+                    </td>
+                    <td className="is-right cell-strong">{slip.items[item]}</td>
+                    <td>{ITEM_UNITS[item]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="card u-mt-20">
+        <header className="card-header">
+          <div>
+            <h2 className="card-title">Current stock</h2>
+            <p className="card-subtitle">
+              Stock quantities after the latest successful handout.
+            </p>
+          </div>
+          <span className="badge badge-neutral">{ITEMS.length} items</span>
+        </header>
+        <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th scope="col">Item</th>
-                <th scope="col">Quantity</th>
+                <th scope="col" className="is-right">
+                  Stock
+                </th>
                 <th scope="col">Unit</th>
+                <th scope="col">Warning</th>
               </tr>
             </thead>
             <tbody>
               {ITEMS.map((item) => (
                 <tr key={item}>
-                  <td>{item}</td>
-                  <td>{slip.items[item]}</td>
+                  <td className="cell-strong" style={{ textTransform: "capitalize" }}>
+                    {item}
+                  </td>
+                  <td className="is-right cell-strong">{stock[item]}</td>
                   <td>{ITEM_UNITS[item]}</td>
+                  <td>
+                    {lowItems.includes(item) ? (
+                      <span className="badge badge-warning">
+                        <AppIcon name="alert" size={13} />
+                        Low stock
+                      </span>
+                    ) : (
+                      <span className="badge badge-success">
+                        <AppIcon name="check" size={13} />
+                        Available
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
-      ) : null}
-
-      <h2>Low-stock warning</h2>
-      {lowItems.length === 0 ? (
-        <p>No items are running low.</p>
-      ) : (
-        <div role="alert">
-          <p>The following items are running low (10 or less):</p>
-          <ul>
-            {lowItems.map((item) => (
-              <li key={item}>
-                {item}: {stock[item]} {ITEM_UNITS[item]} left
-              </li>
-            ))}
-          </ul>
         </div>
-      )}
-
-      <h2>Current stock</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Stock</th>
-            <th scope="col">Unit</th>
-            <th scope="col">Warning</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ITEMS.map((item) => (
-            <tr key={item}>
-              <td>{item}</td>
-              <td>{stock[item]}</td>
-              <td>{ITEM_UNITS[item]}</td>
-              <td>{lowItems.includes(item) ? "Low stock" : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      </section>
     </main>
   );
 }
