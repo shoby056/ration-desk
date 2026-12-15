@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AppIcon } from "../_components/icons";
 import {
   AREAS,
   ITEMS,
@@ -96,101 +97,207 @@ export default function ReportPage() {
   const showReport = report !== null && monthError === "";
 
   return (
-    <main>
-      <h1>Monthly report</h1>
+    <main className="page-content">
+      <header className="page-header">
+        <div className="page-header-copy">
+          <p className="eyebrow">Reporting</p>
+          <h1 className="page-title">Monthly report</h1>
+          <p className="page-subtitle">
+            See how many families received ration, where they live, how much stock
+            was used and who is still waiting.
+          </p>
+        </div>
+        <div className="page-actions">
+          <span className="badge badge-info">
+            <AppIcon name="report" size={14} />
+            Read-only overview
+          </span>
+        </div>
+      </header>
 
-      <p>
-        <label htmlFor="month">Report month</label>
-        <br />
-        <input
-          id="month"
-          name="month"
-          type="month"
-          required
-          value={month}
-          onChange={handleMonthChange}
-        />
-      </p>
+      <section className="card filter-card">
+        <div className="field filter-field">
+          <label htmlFor="month">Report month</label>
+          <input
+            id="month"
+            name="month"
+            type="month"
+            required
+            value={month}
+            onChange={handleMonthChange}
+          />
+        </div>
+        <div className="filter-actions">
+          {showReport ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleDownload}
+            >
+              <AppIcon name="download" size={17} />
+              Download CSV
+            </button>
+          ) : null}
+        </div>
+      </section>
 
       {monthError ? (
-        <div role="alert">
-          <p>{monthError}</p>
+        <div role="alert" className="alert alert-error">
+          <span className="alert-icon">
+            <AppIcon name="alert" size={18} />
+          </span>
+          <div className="alert-body">
+            <p>{monthError}</p>
+          </div>
         </div>
       ) : null}
 
-      {!report && !monthError ? <p>Loading report...</p> : null}
+      {!report && !monthError ? (
+        <div className="loading-state" role="status">
+          <span className="loading-spinner" aria-hidden="true" />
+          Loading report...
+        </div>
+      ) : null}
 
       {showReport && report ? (
-        <>
-          <h2>Total families served</h2>
-          <p>{report.familiesServed}</p>
+        <div className="section-stack">
+          <section className="report-total-card">
+            <div>
+              <p className="report-total-label">Total families served</p>
+              <p className="report-total-value">{report.familiesServed}</p>
+              <p className="card-subtitle">
+                Successful ration handouts recorded in {month}.
+              </p>
+            </div>
+            <span className="report-total-icon">
+              <AppIcon name="families" size={25} />
+            </span>
+          </section>
 
-          <h2>Families served by area</h2>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Area</th>
-                <th scope="col">Families served</th>
-              </tr>
-            </thead>
-            <tbody>
-              {AREAS.map((area) => (
-                <tr key={area}>
-                  <td>{area}</td>
-                  <td>{report.byArea[area]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="content-grid--even">
+            <section className="card">
+              <header className="card-header">
+                <div>
+                  <h2 className="card-title">Families served by area</h2>
+                  <p className="card-subtitle">
+                    Every service area, including zero counts.
+                  </p>
+                </div>
+                <span className="card-icon">
+                  <AppIcon name="families" size={20} />
+                </span>
+              </header>
+              <div className="table-wrap">
+                <table className="table-compact">
+                  <thead>
+                    <tr>
+                      <th scope="col">Area</th>
+                      <th scope="col" className="is-right">
+                        Families served
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {AREAS.map((area) => (
+                      <tr key={area}>
+                        <td className="cell-strong">{area}</td>
+                        <td className="is-right cell-strong">
+                          {report.byArea[area]}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-          <h2>Stock used</h2>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Item</th>
-                <th scope="col">Quantity used</th>
-                <th scope="col">Unit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ITEMS.map((item) => (
-                <tr key={item}>
-                  <td>{item}</td>
-                  <td>{report.stockUsed[item]}</td>
-                  <td>{ITEM_UNITS[item]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            <section className="card">
+              <header className="card-header">
+                <div>
+                  <h2 className="card-title">Stock used</h2>
+                  <p className="card-subtitle">
+                    Package quantities given during the selected month.
+                  </p>
+                </div>
+                <span className="card-icon">
+                  <AppIcon name="stock" size={20} />
+                </span>
+              </header>
+              <div className="table-wrap">
+                <table className="table-compact">
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col" className="is-right">
+                        Quantity used
+                      </th>
+                      <th scope="col">Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ITEMS.map((item) => (
+                      <tr key={item}>
+                        <td className="cell-strong" style={{ textTransform: "capitalize" }}>
+                          {item}
+                        </td>
+                        <td className="is-right cell-strong">
+                          {report.stockUsed[item]}
+                        </td>
+                        <td>{ITEM_UNITS[item]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
 
-          <h2>Eligible families not served</h2>
-          {notServedRows.length === 0 ? (
-            <p>No eligible families are waiting for ration.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Family name</th>
-                  <th scope="col">CNIC</th>
-                </tr>
-              </thead>
-              <tbody>
-                {notServedRows.map((row) => (
-                  <tr key={row.key}>
-                    <td>{row.name}</td>
-                    <td>{row.maskedCnic}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <section className="card">
+            <header className="card-header">
+              <div>
+                <h2 className="card-title">Eligible families not served</h2>
+                <p className="card-subtitle">
+                  Eligible households still waiting for ration in {month}.
+                </p>
+              </div>
+              <span className="badge badge-neutral">
+                {notServedRows.length} waiting
+              </span>
+            </header>
 
-          <p>
-            <button type="button" onClick={handleDownload}>
-              Download CSV
-            </button>
-          </p>
-        </>
+            {notServedRows.length === 0 ? (
+              <div className="empty-state">
+                <span className="empty-icon">
+                  <AppIcon name="check" size={22} />
+                </span>
+                <p className="empty-title">No eligible families are waiting for ration</p>
+                <p className="empty-text">
+                  Every eligible family registered for this month has received its
+                  ration.
+                </p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="table-compact">
+                  <thead>
+                    <tr>
+                      <th scope="col">Family name</th>
+                      <th scope="col">CNIC</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {notServedRows.map((row) => (
+                      <tr key={row.key}>
+                        <td className="cell-strong">{row.name}</td>
+                        <td className="cell-mono">{row.maskedCnic}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
       ) : null}
     </main>
   );
