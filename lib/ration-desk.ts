@@ -16,6 +16,39 @@ export type Area = (typeof AREAS)[number];
 export type Item = (typeof ITEMS)[number];
 export type Status = "eligible" | "review" | "not_eligible";
 
+/** R11: units for each stock item. */
+export const ITEM_UNITS: Record<Item, string> = {
+  flour: "kg",
+  rice: "kg",
+  sugar: "kg",
+  oil: "litres",
+  daal: "kg",
+};
+
+/** R14: every item at or below this stock level shows a low-stock warning. */
+export const LOW_STOCK_THRESHOLD = 10;
+
+export type PackageName = "Small" | "Large";
+export type RationPackage = { name: PackageName; items: Record<Item, number> };
+
+/** R13: the ration package for Small (1-4 members) and Large (5 or more members) families. */
+export const PACKAGES: Record<"small" | "large", RationPackage> = {
+  small: {
+    name: "Small",
+    items: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+  },
+  large: {
+    name: "Large",
+    items: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+  },
+};
+
+/** R13: choose Small for 1-4 members and Large for 5 or more. */
+export function getPackage(members: number): RationPackage {
+  const chosen = members >= 5 ? PACKAGES.large : PACKAGES.small;
+  return { name: chosen.name, items: { ...chosen.items } };
+}
+
 /** What the volunteer types when registering a family. */
 export type FamilyInput = {
   name: string;
@@ -118,6 +151,22 @@ function checkIncome(income: number): string | null {
   return null;
 }
 
+/** R11, R12: the item must be one of the five listed items, matched exactly. */
+function checkStockItem(item: string): string | null {
+  if (!(ITEMS as readonly string[]).includes(item)) {
+    return "Choose a stock item from the list: flour, rice, sugar, oil or daal.";
+  }
+  return null;
+}
+
+/** R12: the quantity must be a whole number above 0. */
+function checkStockQuantity(quantity: number): string | null {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    return "Enter the quantity as a whole number above 0.";
+  }
+  return null;
+}
+
 /** R8: compare income per person with no rounding. */
 function getStatus(income: number, members: number): Status {
   const perPerson = income / members;
@@ -147,9 +196,22 @@ function readState(saved: DeskData): DeskState {
   if (!saved || typeof saved !== "object") return empty;
 
   const data = saved as Partial<DeskState>;
+  // R15: restore only whole, non-negative stock values; anything else starts at 0.
+  const stock = empty.stock;
+  const savedStock =
+    data.stock && typeof data.stock === "object"
+      ? (data.stock as Partial<Record<Item, unknown>>)
+      : {};
+  for (const item of ITEMS) {
+    const value = savedStock[item];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+      stock[item] = value;
+    }
+  }
+
   return {
     families: Array.isArray(data.families) ? data.families : [],
-    stock: { ...empty.stock, ...(data.stock ?? {}) },
+    stock,
     rations: Array.isArray(data.rations) ? data.rations : [],
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : 1,
   };
@@ -217,17 +279,33 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return state.families.find((family) => family.cnic === cnic);
     },
 
-    // Features 2-4 are built later. These stubs keep the desk complete for now.
-    addStock(): Result {
-      return { ok: false, error: "Stock is not built yet." };
+    // Features 3-4 are built later. These stubs keep the desk complete for now.
+    addStock(item: string, quantity: number): Result {
+      // R11, R12: check the item and quantity in a fixed order, one message per failed check.
+      const errors: string[] = [];
+      const itemError = checkStockItem(item);
+      if (itemError) errors.push(itemError);
+      const quantityError = checkStockQuantity(quantity);
+      if (quantityError) errors.push(quantityError);
+
+      // R12, R15: save nothing when any check failed.
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
+      // R12, R15: a valid addition adds to the existing stock and never goes below 0.
+      state.stock[item as Item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
+      // R11, R15: return a copy of all five stock items.
       return { ...state.stock };
     },
 
     getLowStockItems(): Item[] {
-      return [];
+      // R14: warn when stock is 10 or less, including stock at 0.
+      return ITEMS.filter((item) => state.stock[item] <= LOW_STOCK_THRESHOLD);
     },
 
     distribute(): Result<{ slip: string; package: Record<Item, number> }> {
