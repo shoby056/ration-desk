@@ -332,6 +332,135 @@ function readState(saved: DeskData): DeskState {
   };
 }
 
+/** Q1 (proposed): a report month must be an exact YYYY-MM calendar month. */
+export function isValidReportMonth(month: string): boolean {
+  if (typeof month !== "string" || !/^\d{4}-\d{2}$/.test(month)) {
+    return false;
+  }
+  const monthNumber = Number(month.slice(5, 7));
+  return monthNumber >= 1 && monthNumber <= 12;
+}
+
+/** R22–R25, Q4 (proposed): every area and item exists at 0, with no families yet. */
+function makeEmptyReport(): MonthlyReport {
+  const byArea = {} as Record<Area, number>;
+  for (const area of AREAS) byArea[area] = 0;
+  return {
+    familiesServed: 0,
+    byArea,
+    stockUsed: emptyStock(),
+    notServed: [],
+  };
+}
+
+/**
+ * R22–R25, Q1/Q2 (proposed): only a successful ration whose entered date is an
+ * exact valid date in the selected calendar month and year counts. The record
+ * must also belong to a registered family in a valid area and have usable
+ * package quantities so every report section uses the same set of records.
+ */
+function isValidRationInMonth(
+  ration: RationRecord,
+  month: string,
+  families: Family[],
+): boolean {
+  if (!ration || typeof ration !== "object") return false;
+  if (typeof ration.date !== "string" || checkDateFormat(ration.date) !== null) {
+    return false;
+  }
+  if (ration.date.slice(0, 7) !== month) return false;
+  if (typeof ration.cnic !== "string") return false;
+
+  const family = families.find((item) => item && item.cnic === ration.cnic);
+  if (!family || !(AREAS as readonly string[]).includes(family.area)) {
+    return false;
+  }
+
+  const items = ration.items as Partial<Record<Item, unknown>> | undefined;
+  if (!items || typeof items !== "object") return false;
+  for (const item of ITEMS) {
+    const quantity = items[item];
+    if (
+      typeof quantity !== "number" ||
+      !Number.isFinite(quantity) ||
+      quantity < 0
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const REPORT_ITEM_LABELS: Record<Item, string> = {
+  flour: "Flour",
+  rice: "Rice",
+  sugar: "Sugar",
+  oil: "Oil",
+  daal: "Daal",
+};
+
+/** Q5 (proposed): standard CSV quoting for commas, quotes and line breaks. */
+function escapeCsvField(value: string | number, forceQuotes = false): string {
+  const text = String(value);
+  const needsQuotes = forceQuotes || /[",\r\n]/.test(text);
+  if (!needsQuotes) return text;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+/**
+ * R26, R9, Q5 (proposed): builds one CSV file for the selected month.
+ * The not-served list is masked with maskCnic and never includes full CNICs,
+ * phone numbers or incomes.
+ */
+export function makeMonthlyReportCsv(
+  month: string,
+  report: MonthlyReport,
+  getFamily: (cnic: string) => Family | undefined,
+): { filename: string; content: string } {
+  const rows: string[] = [];
+  const addRow = (fields: Array<string | number>): void => {
+    rows.push(fields.map((field) => escapeCsvField(field)).join(","));
+  };
+
+  addRow(["section", "label", "value", "unit", "name", "masked_cnic"]);
+  addRow(["report", "Month", month, "", "", ""]);
+  addRow(["summary", "Total families served", report.familiesServed, "", "", ""]);
+
+  for (const area of AREAS) {
+    addRow(["area", area, report.byArea[area] ?? 0, "", "", ""]);
+  }
+
+  for (const item of ITEMS) {
+    addRow([
+      "stock_used",
+      REPORT_ITEM_LABELS[item],
+      report.stockUsed[item] ?? 0,
+      ITEM_UNITS[item],
+      "",
+      "",
+    ]);
+  }
+
+  for (const cnic of report.notServed) {
+    const family = getFamily(cnic);
+    rows.push(
+      [
+        escapeCsvField("not_served"),
+        escapeCsvField(""),
+        escapeCsvField(""),
+        escapeCsvField(""),
+        escapeCsvField(family?.name ?? "", true),
+        escapeCsvField(maskCnic(cnic)),
+      ].join(","),
+    );
+  }
+
+  return {
+    filename: `ration-report-${month}.csv`,
+    content: rows.join("\n"),
+  };
+}
+
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
@@ -494,15 +623,38 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ok: true, slip, package: { ...rationPackage.items } };
     },
 
-    getMonthlyReport(): MonthlyReport {
-      const byArea = {} as Record<Area, number>;
-      for (const area of AREAS) byArea[area] = 0;
-      return {
-        familiesServed: 0,
-        byArea,
-        stockUsed: emptyStock(),
-        notServed: [],
-      };
+    getMonthlyReport(month: string): MonthlyReport {
+      // Q1 (proposed): an invalid or missing month returns a safe zero report.
+      if (!isValidReportMonth(month)) return makeEmptyReport();
+
+      // R22–R24, Q1/Q2 (proposed): count successful distributions in this exact month/year.
+      const report = makeEmptyReport();
+      const servedCnics = new Set<string>();
+      for (const ration of state.rations) {
+        if (!isValidRationInMonth(ration, month, state.families)) continue;
+        const family = state.families.find((item) => item.cnic === ration.cnic);
+        if (!family) continue;
+
+        report.familiesServed += 1;
+        report.byArea[family.area as Area] += 1;
+        for (const item of ITEMS) {
+          report.stockUsed[item] += ration.items[item];
+        }
+        servedCnics.add(family.cnic);
+      }
+
+      // R25, Q3 (proposed): eligible families not served in this month, in registration order.
+      for (const family of state.families) {
+        if (
+          family &&
+          family.status === "eligible" &&
+          !servedCnics.has(family.cnic)
+        ) {
+          report.notServed.push(family.cnic);
+        }
+      }
+
+      return report;
     },
 
     getData(): DeskData {
