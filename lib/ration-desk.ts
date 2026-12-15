@@ -31,6 +31,15 @@ export const LOW_STOCK_THRESHOLD = 10;
 export type PackageName = "Small" | "Large";
 export type RationPackage = { name: PackageName; items: Record<Item, number> };
 
+/** One successful ration handout, kept internally for history and monthly checks. */
+export type RationRecord = {
+  slip: string;
+  cnic: string;
+  date: string;
+  packageName: PackageName;
+  items: Record<Item, number>;
+};
+
 /** R13: the ration package for Small (1-4 members) and Large (5 or more members) families. */
 export const PACKAGES: Record<"small" | "large", RationPackage> = {
   small: {
@@ -175,11 +184,103 @@ function getStatus(income: number, members: number): Status {
   return "not_eligible"; // R8: above Rs 12,000
 }
 
+/** R18 (proposed Q3): a distribution date must be an exact real calendar date in YYYY-MM-DD form. */
+function checkDateFormat(date: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return "Enter the distribution date as YYYY-MM-DD.";
+  }
+  const [year, month, day] = date.split("-").map(Number);
+  if (year < 1 || month < 1 || month > 12) {
+    return "Enter a real calendar date as YYYY-MM-DD.";
+  }
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day < 1 || day > days[month - 1]) {
+    return "Enter a real calendar date as YYYY-MM-DD.";
+  }
+  return null;
+}
+
+/** Today's local date in YYYY-MM-DD form, used to reject future dates. */
+function todayLocalDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/** R18 (confirmed Q4): ration must not be distributed for a future date. */
+function checkFutureDate(date: string): string | null {
+  if (date > todayLocalDate()) {
+    return "Distribution date cannot be in the future.";
+  }
+  return null;
+}
+
+/** R16: only eligible families get ration. */
+function checkEligibility(family: Family): string | null {
+  if (family.status === "review") {
+    return "This family needs supervisor review before ration can be given.";
+  }
+  if (family.status === "not_eligible") {
+    return "This family is not eligible for ration.";
+  }
+  return null;
+}
+
+/** R18: a family gets ration only once in the same calendar month. */
+function checkMonthlyLimit(
+  rations: RationRecord[],
+  cnic: string,
+  date: string,
+): string | null {
+  const month = date.slice(0, 7);
+  const alreadyReceived = rations.some(
+    (ration) =>
+      ration.cnic === cnic &&
+      typeof ration.date === "string" &&
+      ration.date.slice(0, 7) === month,
+  );
+  if (alreadyReceived) {
+    return "This family has already received ration this month.";
+  }
+  return null;
+}
+
+/** R19: every item in the package must be available before anything is given. */
+function checkStockForPackage(
+  stock: Record<Item, number>,
+  items: Record<Item, number>,
+): string | null {
+  const shortItems = ITEMS.filter((item) => stock[item] < items[item]);
+  if (shortItems.length === 0) return null;
+  const details = shortItems
+    .map((item) => `${item} (need ${items[item]}, have ${stock[item]})`)
+    .join("; ");
+  return `Not enough stock to give the full package. Short items: ${details}.`;
+}
+
+/** R20, R15: deduct the whole package; stock never goes below 0. */
+function deductStock(
+  stock: Record<Item, number>,
+  items: Record<Item, number>,
+): void {
+  for (const item of ITEMS) {
+    stock[item] = Math.max(0, stock[item] - items[item]);
+  }
+}
+
+/** R21: every successful ration gets the next slip number for this desk. */
+function makeSlip(nextSlip: number): string {
+  return String(nextSlip);
+}
+
 type DeskState = {
   families: Family[];
   stock: Record<Item, number>;
-  rations: unknown[]; // untouched until Feature 3
-  nextSlip: number; // untouched until Feature 2/3
+  rations: RationRecord[];
+  nextSlip: number;
 };
 
 function emptyStock(): Record<Item, number> {
@@ -209,11 +310,25 @@ function readState(saved: DeskData): DeskState {
     }
   }
 
+  const savedRations = Array.isArray(data.rations)
+    ? (data.rations as RationRecord[])
+    : [];
+  const rations = savedRations.map((record) => ({
+    ...record,
+    items: { ...emptyStock(), ...(record.items ?? {}) },
+  }));
+
   return {
     families: Array.isArray(data.families) ? data.families : [],
     stock,
-    rations: Array.isArray(data.rations) ? data.rations : [],
-    nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : 1,
+    rations,
+    // R21 (documented Q15-Q17): slip numbering starts at 1 and persists across reloads.
+    nextSlip:
+      typeof data.nextSlip === "number" &&
+      Number.isInteger(data.nextSlip) &&
+      data.nextSlip >= 1
+        ? data.nextSlip
+        : 1,
   };
 }
 
@@ -279,7 +394,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return state.families.find((family) => family.cnic === cnic);
     },
 
-    // Features 3-4 are built later. These stubs keep the desk complete for now.
+    // R11, R12: volunteers add stock when it arrives.
     addStock(item: string, quantity: number): Result {
       // R11, R12: check the item and quantity in a fixed order, one message per failed check.
       const errors: string[] = [];
@@ -308,8 +423,75 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return ITEMS.filter((item) => state.stock[item] <= LOW_STOCK_THRESHOLD);
     },
 
-    distribute(): Result<{ slip: string; package: Record<Item, number> }> {
-      return { ok: false, error: "Distribution is not built yet." };
+    distribute(
+      cnic: string,
+      date: string,
+    ): Result<{ slip: string; package: Record<Item, number> }> {
+      const errors: string[] = [];
+
+      // R18: check the date format first; only a real date can be checked for the future
+      // or used to compare months.
+      const dateFormatError = checkDateFormat(date);
+      const dateError = dateFormatError ?? checkFutureDate(date);
+      if (dateError) errors.push(dateError);
+
+      // R17, Q8 (client-confirmed): malformed CNIC gets the exact format message and
+      // is never looked up as "not registered".
+      const cnicError = checkCnic(cnic);
+      if (cnicError) errors.push(cnicError);
+
+      const family = cnicError
+        ? undefined
+        : state.families.find((item) => item.cnic === cnic);
+
+      if (!cnicError && !family) {
+        // R17, R9: well-formed but unregistered; never echo the full CNIC.
+        // Q6-Q7: no family package exists, so stock cannot be evaluated safely here.
+        errors.push("This CNIC is not registered.");
+      }
+
+      if (family) {
+        // R16: review and not-eligible families are refused with a clear message.
+        const eligibilityError = checkEligibility(family);
+        if (eligibilityError) errors.push(eligibilityError);
+
+        // R18: a family gets ration only once in the same month, when the date is usable.
+        if (!dateFormatError) {
+          const monthlyError = checkMonthlyLimit(state.rations, cnic, date);
+          if (monthlyError) errors.push(monthlyError);
+        }
+
+        // R13, R19: choose the package by family size and check every item.
+        const rationPackage = getPackage(family.members);
+        const stockError = checkStockForPackage(state.stock, rationPackage.items);
+        if (stockError) errors.push(stockError);
+      }
+
+      // Q6 (client-confirmed): show every applicable refusal error together and
+      // change nothing when any check failed.
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
+      if (!family) {
+        // Unreachable after the error return above; keeps TypeScript safe.
+        return { ok: false, error: "This CNIC is not registered." };
+      }
+
+      // R19, R20, R21: change stock, rations and slip counter only after all checks pass.
+      const rationPackage = getPackage(family.members);
+      const slip = makeSlip(state.nextSlip);
+      deductStock(state.stock, rationPackage.items);
+      state.rations.push({
+        slip,
+        cnic: family.cnic,
+        date,
+        packageName: rationPackage.name,
+        items: { ...rationPackage.items },
+      });
+      state.nextSlip += 1;
+
+      return { ok: true, slip, package: { ...rationPackage.items } };
     },
 
     getMonthlyReport(): MonthlyReport {
@@ -327,7 +509,10 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return {
         families: state.families.map((family) => ({ ...family })),
         stock: { ...state.stock },
-        rations: [...state.rations],
+        rations: state.rations.map((ration) => ({
+          ...ration,
+          items: { ...ration.items },
+        })),
         nextSlip: state.nextSlip,
       };
     },
